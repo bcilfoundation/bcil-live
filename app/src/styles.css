@@ -1437,3 +1437,8 @@ button.seenby{background:none;border:0;padding:0;cursor:pointer;color:var(--mute
 .foundlist li{display:flex;align-items:center;gap:10px;background:var(--panel,#fff);border:1px solid var(--line,#dbe5f4);border-radius:12px;padding:10px 12px}
 .scanonly{min-height:100vh;background:var(--bg,#f4f6f9)}
 .scanonly main{max-width:640px;margin:0 auto;padding:12px 14px 40px}
+/* live room: the dark background always reaches the end of the comments (it stopped short when the comments were long) */
+.liveroom{flex:1 0 auto}
+.room-chat{scrollbar-color:rgba(255,255,255,.35) transparent;scrollbar-width:thin}
+.room-chat::-webkit-scrollbar{width:6px}.room-chat::-webkit-scrollbar-thumb{background:rgba(255,255,255,.35);border-radius:6px}.room-chat::-webkit-scrollbar-track{background:transparent}
+.bite-reg{display:inline-block;margin-top:10px;font-weight:700;font-size:.9rem;color:var(--navy-text,var(--navy))}

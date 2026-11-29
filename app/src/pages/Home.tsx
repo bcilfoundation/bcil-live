@@ -256,6 +256,7 @@ function BiteCard({ q }: { q: Quote }) {
         <button className="btn ghost sm light" onClick={() => shareBite(q)}>Share</button>
         <Link to="/quotes" className="bite-past">Past bites</Link>
       </div>
+      <Link to="/register/fcb27-registration" className="bite-reg">🎟 Register for Finding Campus Balance 2027 →</Link>
     </div>
   );
 }
