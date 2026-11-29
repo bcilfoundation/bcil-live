@@ -1,7 +1,7 @@
 // Review a document and comment on it, like comments in Google Docs.
 // PDFs, pictures and Word files open inside the app; tap a spot (or select text in a Word file) to pin a comment there.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import Avatar from "../components/Avatar";
@@ -14,6 +14,7 @@ type DocRow = { id: number; owner_id: string | null; path: string; name: string;
 type Ver = { id: number; version: number; name: string; created_at: string; uploaded_by: string | null; path?: string; uploader?: string };
 type Comment = { id: number; document_id: number; user_id: string; parent_id: number | null; page: number | null; x: number | null; y: number | null; quote: string | null;
   body: string; resolved: boolean; created_at: string; profiles?: { full_name: string; avatar_url: string | null } | null };
+type Person = { id: string; full_name: string; avatar_url: string | null };
 type Draft = { page: number | null; x: number | null; y: number | null; quote: string | null };
 
 const kindOf = (name: string) => {
@@ -47,6 +48,24 @@ export default function Doc() {
   const [versions, setVersions] = useState<Ver[]>([]);
   const [uploading, setUploading] = useState(false);
   const canCall = isStaff || profile?.role === "mentor";
+  // people who can be tagged with @ (everyone who can open this document)
+  const [people, setPeople] = useState<Person[]>([]);
+  useEffect(() => {
+    if (!doc) return;
+    supabase.rpc("doc_people", { p_doc: doc.id }).then(({ data, error }) => { if (!error) setPeople((data ?? []) as Person[]); });
+  }, [doc]);
+  // opened from a notification or email: go to that comment
+  const [params] = useSearchParams();
+  const goTo = Number(params.get("c")) || null;
+  const went = useRef(false);
+  useEffect(() => {
+    if (!goTo || went.current || !comments.length) return;
+    const c = comments.find((x) => x.id === goTo); if (!c) return;
+    went.current = true;
+    const tid = c.parent_id ?? c.id;
+    setActive(tid); if (comments.find((x) => x.id === tid)?.resolved) setShowResolved(true);
+    setTimeout(() => document.getElementById(`thread-${tid}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 400);
+  }, [goTo, comments]);
   const topic = `/doc/${id}`;
   const inCall = L.joined && L.live?.topic === topic;
 
@@ -183,10 +202,15 @@ export default function Doc() {
   async function save(d: Draft | null, body: string, parent?: number) {
     if (!doc || !body.trim()) return false;
     setBusy(true);
-    const { error } = await supabase.from("doc_comments").insert({ document_id: doc.id, user_id: me, body: body.trim(), parent_id: parent ?? null,
-      ...(d ? { page: d.page, x: d.x, y: d.y, quote: d.quote } : {}) });
+    const mentions = mentionIds(body, people);
+    const { data: saved, error } = await supabase.from("doc_comments").insert({ document_id: doc.id, user_id: me, body: body.trim(), parent_id: parent ?? null,
+      ...(mentions.length ? { mentions } : {}), ...(d ? { page: d.page, x: d.x, y: d.y, quote: d.quote } : {}) }).select("*").single();
     setBusy(false);
     if (error) { setErr("Comment not saved. Check your connection and try again."); return false; }
+    // show it straight away, and email the people tagged in it
+    const row = saved as Comment;
+    setComments((cur) => (cur.some((x) => x.id === row.id) ? cur : [...cur, { ...row, profiles: { full_name: profile?.full_name ?? "", avatar_url: profile?.avatar_url ?? null } }]));
+    if (mentions.length) supabase.functions.invoke("send-doc-mention", { body: { comment: row.id } }).catch(() => {});
     return true;
   }
   async function resolve(c: Comment) {
@@ -282,11 +306,11 @@ export default function Doc() {
 
         <aside className="docside">
           <h2>Comments <small className="muted">{threads.length - resolvedCount} open</small></h2>
-          <GeneralBox busy={busy} onSend={(b) => save(null, b)} />
+          <GeneralBox people={people} busy={busy} onSend={(b) => save(null, b)} />
           {resolvedCount > 0 && <button className="linkbtn" onClick={() => setShowResolved((v) => !v)}>{showResolved ? "Hide" : "Show"} resolved ({resolvedCount})</button>}
           {shown.length === 0 && <p className="muted small">No comments yet. Tap ＋ Comment, then tap the spot on the document.</p>}
           {shown.map((t) => (
-            <Thread key={t.id} t={t} n={number[t.id]} replies={comments.filter((c) => c.parent_id === t.id)} me={me} isStaff={isStaff} active={active === t.id}
+            <Thread key={t.id} people={people} t={t} n={number[t.id]} replies={comments.filter((c) => c.parent_id === t.id)} me={me} isStaff={isStaff} active={active === t.id}
               onFocus={() => (t.x != null ? focusPin(t.id) : setActive(t.id))} onReply={(b) => save(null, b, t.id)} onResolve={() => resolve(t)} onDelete={remove} busy={busy} />
           ))}
         </aside>
@@ -297,7 +321,7 @@ export default function Doc() {
         <div className="sheet" role="dialog" aria-label="New comment">
           <b>New comment{draft.page ? ` · page ${draft.page}` : ""}</b>
           {draft.quote && <blockquote className="docquote">“{draft.quote}”</blockquote>}
-          <textarea autoFocus rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Your feedback…" aria-label="Comment" />
+          <MentionInput multiline autoFocus value={text} onChange={setText} people={people} placeholder="Your feedback… type @ to tag someone" aria-label="Comment" />
           <div className="row" style={{ gap: 8 }}>
             <button className="btn primary" disabled={busy || !text.trim()} onClick={async () => { if (await save(draft, text)) { setDraft(null); setText(""); } }}>{busy ? "Saving…" : "Comment"}</button>
             <button className="btn ghost" onClick={() => { setDraft(null); setText(""); }}>Cancel</button>
@@ -308,20 +332,64 @@ export default function Doc() {
   );
 }
 
+// the people named with @ in a comment
+function mentionIds(text: string, people: Person[]) {
+  return people.filter((p) => p.full_name && text.includes("@" + p.full_name)).map((p) => p.id);
+}
+// show @names in bold
+function withTags(text: string, people: Person[]) {
+  const names = people.map((p) => p.full_name).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!names.length || !text.includes("@")) return text;
+  const re = new RegExp("(@(?:" + names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + "))", "g");
+  return text.split(re).map((part, i) => (i % 2 ? <b key={i} className="doctag">{part}</b> : part));
+}
+// a text box where typing @ lists the people you can tag
+function MentionInput({ value, onChange, people, multiline, ...rest }: { value: string; onChange: (v: string) => void; people: Person[]; multiline?: boolean;
+  placeholder?: string; autoFocus?: boolean; "aria-label"?: string }) {
+  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const [q, setQ] = useState<{ start: number; text: string } | null>(null);
+  const update = (v: string, caret: number) => {
+    onChange(v);
+    const m = /(^|\s)@([^\s@]{0,30})$/.exec(v.slice(0, caret));
+    setQ(m && people.length ? { start: caret - m[2].length - 1, text: m[2].toLowerCase() } : null);
+  };
+  const list = q ? people.filter((p) => p.full_name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q.text)) || p.full_name.toLowerCase().startsWith(q.text)).slice(0, 6) : [];
+  const pick = (p: Person) => {
+    if (!q) return;
+    const end = q.start + 1 + q.text.length;
+    const v = value.slice(0, q.start) + "@" + p.full_name + " " + value.slice(end);
+    onChange(v); setQ(null);
+    const pos = q.start + p.full_name.length + 2;
+    requestAnimationFrame(() => { ref.current?.focus(); ref.current?.setSelectionRange(pos, pos); });
+  };
+  const props = { ref, value, ...rest, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => update(e.target.value, e.target.selectionStart ?? e.target.value.length),
+    onKeyDown: (e: React.KeyboardEvent) => { if (list.length && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); pick(list[0]); } else if (e.key === "Escape") setQ(null); },
+    onBlur: () => setTimeout(() => setQ(null), 150) };
+  return (
+    <div className="mentionbox">
+      {multiline ? <textarea rows={4} {...props} /> : <input {...props} />}
+      {list.length > 0 && <div className="mentionlist" role="listbox">
+        {list.map((p) => <button type="button" key={p.id} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(p)}>
+          <Avatar name={p.full_name} url={p.avatar_url} size={24} /> {p.full_name}</button>)}
+      </div>}
+    </div>
+  );
+}
+
 const clamp = (v: number) => Math.min(0.98, Math.max(0.02, v));
 
-function GeneralBox({ onSend, busy }: { onSend: (b: string) => Promise<boolean>; busy: boolean }) {
+function GeneralBox({ onSend, busy, people }: { onSend: (b: string) => Promise<boolean>; busy: boolean; people: Person[] }) {
   const [t, setT] = useState("");
   return (
     <form className="docgeneral" onSubmit={async (e) => { e.preventDefault(); if (await onSend(t)) setT(""); }}>
-      <input value={t} onChange={(e) => setT(e.target.value)} placeholder="Comment on the whole document" aria-label="General comment" />
+      <MentionInput value={t} onChange={setT} people={people} placeholder="Comment on the whole document (@ to tag)" aria-label="General comment" />
       <button className="btn primary sm" disabled={busy || !t.trim()}>Send</button>
     </form>
   );
 }
 
-function Thread({ t, n, replies, me, isStaff, active, onFocus, onReply, onResolve, onDelete, busy }: {
-  t: Comment; n?: number; replies: Comment[]; me: string; isStaff: boolean; active: boolean; busy: boolean;
+function Thread({ t, n, replies, me, isStaff, active, onFocus, onReply, onResolve, onDelete, busy, people }: {
+  people: Person[]; t: Comment; n?: number; replies: Comment[]; me: string; isStaff: boolean; active: boolean; busy: boolean;
   onFocus: () => void; onReply: (b: string) => Promise<boolean>; onResolve: () => void; onDelete: (c: Comment) => void;
 }) {
   const [reply, setReply] = useState("");
@@ -330,7 +398,7 @@ function Thread({ t, n, replies, me, isStaff, active, onFocus, onReply, onResolv
     <div className="docc" key={c.id}>
       <Avatar name={c.profiles?.full_name} url={c.profiles?.avatar_url} size={28} />
       <div className="grow"><b>{c.user_id === me ? "You" : c.profiles?.full_name ?? "Member"}</b> <small className="muted">{when(c.created_at)}</small>
-        <p className="prewrap">{c.body}</p></div>
+        <p className="prewrap">{withTags(c.body, people)}</p></div>
       {(c.user_id === me || isStaff) && <button className="linkbtn" onClick={() => onDelete(c)} aria-label="Delete comment">✕</button>}
     </div>
   );
@@ -347,7 +415,7 @@ function Thread({ t, n, replies, me, isStaff, active, onFocus, onReply, onResolv
       {replies.map(line)}
       {!t.resolved && (open
         ? <form className="docgeneral" onClick={(e) => e.stopPropagation()} onSubmit={async (e) => { e.preventDefault(); if (await onReply(reply)) { setReply(""); setOpen(false); } }}>
-            <input autoFocus value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply" aria-label="Reply" />
+            <MentionInput autoFocus value={reply} onChange={setReply} people={people} placeholder="Reply (@ to tag)" aria-label="Reply" />
             <button className="btn primary sm" disabled={busy || !reply.trim()}>Reply</button></form>
         : <button className="linkbtn" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>Reply</button>)}
     </div>
