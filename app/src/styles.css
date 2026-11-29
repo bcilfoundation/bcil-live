@@ -1432,3 +1432,8 @@ button.seenby{background:none;border:0;padding:0;cursor:pointer;color:var(--mute
 .mentionlist button{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:7px 8px;border-radius:8px;font:inherit;text-align:left;cursor:pointer;color:inherit}
 .mentionlist button:hover,.mentionlist button:focus{background:var(--navy-soft,#eef3fb)}
 .doctag{color:#1e3f78}
+/* check-in: tickets found by name */
+.foundlist{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.foundlist li{display:flex;align-items:center;gap:10px;background:var(--panel,#fff);border:1px solid var(--line,#dbe5f4);border-radius:12px;padding:10px 12px}
+.scanonly{min-height:100vh;background:var(--bg,#f4f6f9)}
+.scanonly main{max-width:640px;margin:0 auto;padding:12px 14px 40px}

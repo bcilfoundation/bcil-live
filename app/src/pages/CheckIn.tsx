@@ -4,9 +4,13 @@ import { useAuth } from "../lib/auth";
 
 type Result = { ok: boolean; name?: string; form_title?: string; already?: boolean; paid?: boolean; fee?: boolean; status?: string; error?: string };
 
-// For BCIL Foundation staff on the event day: scan a member's QR ticket to check them in
+type Found = { ticket: string; name: string | null; phone: string | null; form_title: string; checked_in: boolean };
+
+// For BCIL Foundation staff and ticket scanners on the event day: scan a QR ticket, or find the person by name, to check them in
 export default function CheckIn() {
-  const { isStaff } = useAuth();
+  const { isStaff, profile } = useAuth();
+  const canScan = isStaff || profile?.role === "scanner";
+  const [found, setFound] = useState<Found[] | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [on, setOn] = useState(false);
@@ -18,14 +22,17 @@ export default function CheckIn() {
 
   const check = async (code: string) => {
     const t = code.trim();
-    if (!/^[0-9a-f-]{36}$/i.test(t)) { setResult({ ok: false, error: "That isn't a BCIL Foundation ticket." }); return; }
+    // a ticket QR may hold the ticket link rather than just the code
+    const m = t.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    if (!m) { setResult({ ok: false, error: "That isn't a BCIL Foundation ticket." }); return; }
     busy.current = true;
-    const { data, error } = await supabase.rpc("check_in", { p_ticket: t });
+    const { data, error } = await supabase.rpc("check_in", { p_ticket: m[0] });
     busy.current = false;
     if (error) { setResult({ ok: false, error: error.message.replace(/^.*?: /, "") }); return; }
     const r = (data as Result[])[0];
     setResult({ ...r, ok: true });
     if (!r.already) setCount((n) => n + 1);
+    setFound((cur) => cur?.map((f) => (f.ticket.toLowerCase() === m[0].toLowerCase() ? { ...f, checked_in: true } : f)) ?? cur);
     navigator.vibrate?.(r.already ? [80, 60, 80] : 120);
   };
 
@@ -59,7 +66,19 @@ export default function CheckIn() {
     return () => { stop = true; cancelAnimationFrame(raf); stream?.getTracks().forEach((t) => t.stop()); };
   }, [on]);
 
-  if (!isStaff) return <section className="view"><p className="muted">Only BCIL Foundation staff can check people in.</p></section>;
+  // typing a name or phone number lists matching tickets
+  useEffect(() => {
+    const q = manual.trim();
+    if (q.length < 2 || /^[0-9a-f-]{30,}$/i.test(q) || /\/t\//.test(q)) { setFound(null); return; }
+    let stale = false;
+    const t = setTimeout(async () => {
+      const { data, error } = await supabase.rpc("checkin_search", { p_q: q });
+      if (!stale) setFound(error ? [] : (data ?? []) as Found[]);
+    }, 300);
+    return () => { stale = true; clearTimeout(t); };
+  }, [manual]);
+
+  if (!canScan) return <section className="view"><p className="muted">Only BCIL Foundation staff and ticket scanners can check people in.</p></section>;
   return (
     <section className="view checkin">
       <h1>Check-in</h1>
@@ -80,10 +99,20 @@ export default function CheckIn() {
           </>}
         </div>
       )}
-      <form className="row" style={{ gap: 8, marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); check(manual); setManual(""); }}>
-        <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Or type/paste a ticket code" aria-label="Ticket code" />
+      <form className="row" style={{ gap: 8, marginTop: 12 }} onSubmit={(e) => {
+        e.preventDefault();
+        if (found?.length === 1) check(found[0].ticket); else if (found === null) { check(manual); setManual(""); }
+      }}>
+        <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Type a name, phone number or ticket code" aria-label="Name, phone or ticket code" />
         <button className="btn ghost">Check</button>
       </form>
+      {found && (found.length === 0
+        ? <p className="muted small">No tickets found for “{manual.trim()}”.</p>
+        : <ul className="foundlist">{found.map((f) => (
+            <li key={f.ticket}>
+              <div className="grow"><b>{f.name || "No name"}</b><br /><small className="muted">{f.form_title}{f.phone ? ` · ${f.phone}` : ""}</small></div>
+              {f.checked_in ? <span className="pill">✓ Checked in</span> : <button className="btn primary sm" onClick={() => check(f.ticket)}>Check in</button>}
+            </li>))}</ul>)}
     </section>
   );
 }

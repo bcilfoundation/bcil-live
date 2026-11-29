@@ -1,3 +1,4 @@
+import { signOutHere } from "./lib/accounts";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import AddToStatusSheet from "./components/AddToStatus";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -68,7 +69,7 @@ const sideActive = (to: string, path: string, search: string) =>
 const ICONS: Record<string, string> = { "/events": "calendar", "/": "home", "/live": "live", "/library": "library", "/reading": "book", "/quotes": "quote", "/chat": "chat", "/groups": "users", "/campus": "pin", "/friends": "userplus", "/forms": "form", "/donate": "gift", "/admin": "shield", "/shop": "cart", "/about": "star" };
 
 export default function App() {
-  const { session, loading, isStaff, viewAsMember, setViewAsMember } = useAuth();
+  const { session, loading, isStaff, viewAsMember, setViewAsMember, profile } = useAuth();
   const go = useNavigate();
   // unread messages: the green number on the Chats tab (TopBar keeps it up to date)
   const [unreadChats, setUnreadChats] = useState(() => (window as unknown as { bcilUnread?: number }).bcilUnread ?? 0);
@@ -97,6 +98,14 @@ export default function App() {
   if (loading) return <div className="center muted">Loading…</div>;
   if (!session) return <>{pathname.startsWith("/plan") && <div className="signin-note">📝 <b>Plan 2027</b> is part of BCIL Foundation mentorship. Sign in or create a free account to write your plan.</div>}<SignIn /></>;
 
+  // ticket scanners (event-day volunteers) only see the ticket scanner
+  if (profile?.role === "scanner") return (
+    <div className="scanonly">
+      <header className="top"><span className="org"><img className="toplogo" src={`${import.meta.env.BASE_URL}logo-wordmark.webp`} alt="" />BCIL Foundation</span><span className="sp" />
+        <button className="btn ghost sm" onClick={() => signOutHere()}>Sign out</button></header>
+      <main><Suspense fallback={<div className="center muted">Loading…</div>}><CheckIn /></Suspense></main>
+    </div>
+  );
   return (
     <LiveProvider>
     <div className="shell">
