@@ -35,6 +35,21 @@ export async function renderPage(doc: PDFDocumentProxy, n: number, canvas: HTMLC
   return task;
 }
 
+/** Lay invisible, selectable text over a drawn page, so text in a PDF can be selected and copied. */
+export async function renderText(doc: PDFDocumentProxy, n: number, container: HTMLDivElement, cssWidth: number) {
+  const m = await pdfjs();
+  const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const scale = cssWidth / base.width;
+  const vp = page.getViewport({ scale });
+  container.replaceChildren();
+  container.style.setProperty("--scale-factor", String(scale));
+  container.style.setProperty("--total-scale-factor", String(scale));
+  container.style.setProperty("--user-unit", "1");
+  const layer = new m.TextLayer({ textContentSource: page.streamTextContent(), container, viewport: vp });
+  await layer.render();
+}
+
 /** Make a JPEG cover from the first page, for books uploaded without a cover image. */
 export async function coverFromPdf(file: File): Promise<{ blob: Blob; pages: number }> {
   const { doc, close } = await openPdf(await file.arrayBuffer());

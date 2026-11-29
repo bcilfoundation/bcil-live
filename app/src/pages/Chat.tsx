@@ -277,6 +277,27 @@ export default function Chat() {
     return () => { supabase.removeChannel(ch); supabase.removeChannel(all); };
   }, [roomId]);
 
+  // when the app comes back to the front, the network returns or the live connection reconnects, fetch anything missed
+  const msgsRef = useRef<Msg[]>([]); msgsRef.current = msgs;
+  useEffect(() => {
+    if (!roomId) return;
+    let busy = false;
+    const catchUp = async () => {
+      if (busy || document.visibilityState !== "visible") return; busy = true;
+      const last = msgsRef.current[msgsRef.current.length - 1]?.created_at;
+      let q = supabase.from("messages").select("*, profiles!messages_user_id_fkey(full_name, avatar_url)").eq("room_id", roomId);
+      if (last) q = q.gt("created_at", last);
+      const { data } = await q.order("created_at", { ascending: true }).limit(200);
+      busy = false;
+      const rows = (data ?? []) as unknown as Msg[];
+      if (rows.length) setMsgs((cur) => { const have = new Set(cur.map((x) => x.id)); return [...cur, ...rows.filter((r) => !have.has(r.id))]; });
+    };
+    const onVis = () => { if (document.visibilityState === "visible") catchUp(); };
+    document.addEventListener("visibilitychange", onVis); window.addEventListener("online", catchUp); window.addEventListener("focus", catchUp);
+    const t = setInterval(catchUp, 20000);   // a light safety net in case the live connection silently stops
+    return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("online", catchUp); window.removeEventListener("focus", catchUp); clearInterval(t); };
+  }, [roomId]);
+
   useEffect(() => { firstPaint.current = true; prevLen.current = 0; atBottom.current = true; setNewBelow(0); setShowDown(false); }, [roomId]);
   useEffect(() => {
     if (!msgs.length) return;
@@ -355,6 +376,12 @@ export default function Chat() {
     recRef.current = null; setRec(null);
   }
   useEffect(() => () => { if (recRef.current) { recRef.current.cancel = true; recRef.current.mr.stop(); } }, [roomId]);
+  // show your own message as soon as it is saved, without waiting for the live connection
+  function addOwn(row: unknown) {
+    const m = row as Msg | null; if (!m?.id) return;
+    const me_ = { full_name: profile?.full_name ?? "", avatar_url: profile?.avatar_url ?? null };
+    setMsgs((cur) => (cur.some((x) => x.id === m.id) ? cur : [...cur, { ...m, profiles: me_ } as Msg]));
+  }
   async function sendVoice(chunks: Blob[], type: string, secs: number) {
     if (!room || !chunks.length) return;
     const blob = new Blob(chunks, { type: type.split(";")[0] });
@@ -365,9 +392,10 @@ export default function Chat() {
       const up = await supabase.storage.from("chat-files").upload(path, blob, { contentType: blob.type || "audio/webm" });
       if (up.error) throw up.error;
       const reply = replyTo; setReplyTo(null);
-      const { error } = await supabase.from("messages").insert({ room_id: room.id, user_id: me, body: "", attachment_url: supabase.storage.from("chat-files").getPublicUrl(path).data.publicUrl,
-        attachment_name: `Voice note (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")})`, attachment_type: "audio", attachment_size: blob.size, ...(reply ? { reply_to: reply.id } : {}) });
+      const { data: saved, error } = await supabase.from("messages").insert({ room_id: room.id, user_id: me, body: "", attachment_url: supabase.storage.from("chat-files").getPublicUrl(path).data.publicUrl,
+        attachment_name: `Voice note (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")})`, attachment_type: "audio", attachment_size: blob.size, ...(reply ? { reply_to: reply.id } : {}) }).select("*").single();
       if (error) throw error;
+      addOwn(saved);
     } catch (e) { setError("Could not send the voice note: " + ((e as Error).message || "try again")); }
     setSending(false);
   }
@@ -404,8 +432,9 @@ export default function Chat() {
       } catch (e) { setSending(false); setError("Could not send the file: " + ((e as Error).message || "try again")); return; }
     }
     setText(""); setReplyTo(null); clearFile(); setTags([]); setMentionQ(null);
-    const { error } = await supabase.from("messages").insert({ room_id: room.id, user_id: me, body, ...att, ...tagCols, ...(reply ? { reply_to: reply.id } : {}) });
+    const { data: saved, error } = await supabase.from("messages").insert({ room_id: room.id, user_id: me, body, ...att, ...tagCols, ...(reply ? { reply_to: reply.id } : {}) }).select("*").single();
     setSending(false);
+    if (!error) addOwn(saved);
     if (error) { setError("Message not sent. Check your connection and try again."); setText(body); setReplyTo(reply); }
   }
   async function remove(m: Msg) {

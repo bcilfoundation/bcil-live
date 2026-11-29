@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import Avatar from "../components/Avatar";
-import { openPdf, renderPage, type OpenPdf } from "../lib/pdf";
+import { openPdf, renderPage, renderText, type OpenPdf } from "../lib/pdf";
 import { downloadWithComments } from "../lib/docExport";
 import { useLive, type Session } from "../lib/LiveContext";
 import type { ICameraVideoTrack, ILocalVideoTrack, IRemoteVideoTrack } from "agora-rtc-sdk-ng";
@@ -147,6 +147,18 @@ export default function Doc() {
   const shown = threads.filter((t) => showResolved || !t.resolved);
   const resolvedCount = threads.filter((t) => t.resolved).length;
 
+  // when text on the document is selected, offer a button to comment on it
+  const [selOn, setSelOn] = useState(false);
+  useEffect(() => {
+    const on = () => {
+      const sel = window.getSelection();
+      const n = sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
+      const el = n ? (n instanceof Element ? n : n.parentElement) : null;
+      setSelOn(!!el?.closest(".docpage") && !!sel?.toString().trim());
+    };
+    document.addEventListener("selectionchange", on);
+    return () => document.removeEventListener("selectionchange", on);
+  }, []);
   function startComment() {
     // a Word file: if text is selected, pin the comment to it
     const sel = window.getSelection();
@@ -216,7 +228,7 @@ export default function Doc() {
           : <Link className="linkbtn" to={back[0]}>← {back[1]}</Link>}
         <h1 className="docname">{doc.name}</h1>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          {kind !== "other" && <button className={`btn sm ${pinMode ? "primary" : "ghost"}`} onClick={startComment}>{pinMode ? "Tap the document…" : "＋ Comment"}</button>}
+          {kind !== "other" && <button className={`btn sm ${pinMode ? "primary" : "ghost"}`} onPointerDown={(e) => e.preventDefault()} onClick={startComment}>{pinMode ? "Tap the document…" : "＋ Comment"}</button>}
           {url && <a className="btn ghost sm" href={url} target="_blank" rel="noopener" download={doc.name}>⬇ Download</a>}
           {url && <button className="btn primary sm" disabled={exporting} onClick={async () => {
             setExporting(true); setErr("");
@@ -251,7 +263,8 @@ export default function Doc() {
         return (
           <p className="muted small editednote">📄 Edited copy from {who(latest)} · {when(latest)}. <Link className="linkbtn" to={`/doc/${versions[0].id}`}>See the first copy</Link></p>);
       })()}
-      {pinMode && <p className="docnote">Tap the spot you want to comment on.{kind === "docx" ? " In a Word file you can also select some text first, then tap ＋ Comment." : ""} <button className="linkbtn" onClick={() => setPinMode(false)}>Cancel</button></p>}
+      {selOn && !draft && <button className="btn primary selcomment" onPointerDown={(e) => e.preventDefault()} onClick={startComment}>＋ Comment on selected text</button>}
+      {pinMode && <p className="docnote">Tap the spot you want to comment on.{kind === "docx" || kind === "pdf" ? " You can also select some text first, then tap ＋ Comment." : ""} <button className="linkbtn" onClick={() => setPinMode(false)}>Cancel</button></p>}
       {err && <p className="err">{err}</p>}
       {docCall && !inCall && <div className="docnote callnote">📞 There's a call about this document right now.
         <button className="btn primary sm" disabled={calling || L.joined} onClick={joinCall}>{calling ? "Joining…" : "Join the call"}</button>
@@ -373,11 +386,16 @@ function PdfPages({ url, onPage }: { url: string; onPage: (n: number) => { onCli
 function PdfPage({ pdf, n, width, onClick, layer }: { pdf: OpenPdf; n: number; width: number; onClick: (e: React.MouseEvent<HTMLDivElement>) => void; layer: React.ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // draw pages only when they come near the screen, so long documents open fast
     let done = false;
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting && !done && canvas.current) { done = true; renderPage(pdf.doc, n, canvas.current, width).catch(() => {}); io.disconnect(); }
+      if (e.isIntersecting && !done && canvas.current) {
+        done = true; renderPage(pdf.doc, n, canvas.current, width).catch(() => {});
+        if (text.current) renderText(pdf.doc, n, text.current, width).catch(() => {});
+        io.disconnect();
+      }
     }, { rootMargin: "800px" });
     if (holder.current) io.observe(holder.current);
     return () => io.disconnect();
@@ -385,6 +403,7 @@ function PdfPage({ pdf, n, width, onClick, layer }: { pdf: OpenPdf; n: number; w
   return (
     <div ref={holder} className="docpage" data-page={n} onClick={onClick} style={{ width, minHeight: Math.round(width * 1.3) }}>
       <canvas ref={canvas} />
+      <div ref={text} className="textLayer" />
       <span className="docpageno">{n}</span>
       {layer}
     </div>
