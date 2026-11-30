@@ -287,6 +287,15 @@ function FormsAdmin({ initial }: { initial?: string }) {
     await supabase.from("forms").update({ is_open: !form.is_open }).eq("id", form.id);
     loadForms();
   }
+  const [delErr, setDelErr] = useState("");
+  async function removeResponse(r: RespRow) {
+    const who = r.answers.full_name || r.answers.name || r.profiles?.full_name || "this person";
+    if (!window.confirm(`Delete ${who}'s response?\n\nThis permanently removes their answers${r.paid_at ? ", payment mark" : ""}${r.checked_in_at ? ", check-in" : ""} and ticket. It can't be undone.`)) return;
+    setDelErr("");
+    const { data, error } = await supabase.from("form_responses").delete().eq("id", r.id).select("id");
+    if (error || !data?.length) { setDelErr("Couldn't delete that response. The database update 078_delete_responses may not have been run yet."); return; }
+    load();
+  }
   const setStatus = async (id: number, status: string) => { await supabase.from("form_responses").update({ status }).eq("id", id); load(); };
   if (showQr && found) return <FormQr form={found} close={() => setShowQr(false)} />;
   if (building) return <FormBuilder form={building === "edit" && found ? found : null} close={() => setBuilding(null)}
@@ -335,8 +344,11 @@ function FormsAdmin({ initial }: { initial?: string }) {
           : r.answers[f.key]}</div> : null)}
         {form?.slug.startsWith("student-support") && <Review r={r} reload={load} />}
       </div>
-        <select value={r.status} onChange={(e) => setStatus(r.id, e.target.value)} aria-label="Status" style={{ width: 130 }}>{["received", "accepted", "waitlist", "declined"].map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className="col" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+          <select value={r.status} onChange={(e) => setStatus(r.id, e.target.value)} aria-label="Status" style={{ width: 130 }}>{["received", "accepted", "waitlist", "declined"].map((s) => <option key={s}>{s}</option>)}</select>
+          <button className="linkbtn danger" onClick={() => removeResponse(r)}>🗑 Delete response</button></div></div>
     )} />}
+    {delErr && <p className="err small">{delErr}</p>}
   </>);
 }
 
