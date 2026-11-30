@@ -96,7 +96,7 @@ export async function quoteBlob(q: BiteQ) {
 
 /** The caption to post with the image: hashtags only (the quote is already on the image). */
 export function biteCaption(_q?: BiteQ) {
-  return "#BCILFoundation #DailyBite #GroomingGenerationalLeaders";
+  return "Register for Finding Campus Balance 2027: https://live.bcilfoundation.org/register/fcb27-registration";
 }
 
 export function saveBlob(blob: Blob, name: string) {

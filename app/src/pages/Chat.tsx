@@ -825,7 +825,7 @@ function BiteActions({ m }: { m: { body: string | null; attachment_url?: string 
   const url = m.attachment_url!;
   const quote = (m.body ?? "").split("\n").slice(1).join(" ").trim();
   const fileName = url.split("/").pop() || "daily-bite.jpg";
-  const text = `${quote ? quote + "\n\n" : ""}Daily Bite from BCIL Foundation · live.bcilfoundation.org/quotes\n#BCILFoundation #DailyBite #GroomingGenerationalLeaders`;
+  const text = "Register for Finding Campus Balance 2027: https://live.bcilfoundation.org/register/fcb27-registration";
   async function share() {
     setNote("");
     try {

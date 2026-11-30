@@ -102,22 +102,30 @@ export default function Quotes() {
 }
 
 /** Share a Daily Bite as its branded image (card), with a short line of text. Returns true when it was shared. */
+/** What goes with a shared Daily Bite: the FCB 2027 registration link. */
+export const BITE_SHARE_TEXT = "Register for Finding Campus Balance 2027: https://live.bcilfoundation.org/register/fcb27-registration";
+
 export async function shareBite(x: { id?: number; body: string; author: string; show_on?: string; reflection?: string | null }) {
-  const link = `${location.origin}${import.meta.env.BASE_URL}`;
-  const text = `BCIL Foundation · Daily Bite\n${link}\n#BCILFoundation #DailyBite #GroomingGenerationalLeaders`;
+  const text = BITE_SHARE_TEXT;
   const plain = `“${x.body}” — ${x.author}\n\n${text}`;
   const record = () => { if (x.id) supabase.from("quote_shares").insert({ quote_id: x.id }).then(() => {}, () => {}); };
   let blob: Blob | null = null;
   try {
+    // the designed card for that day (with the registration QR code), when one is published
+    const day = x.show_on ?? new Date().toISOString().slice(0, 10);
+    const r = await fetch(`${import.meta.env.BASE_URL}bites/bite-${day}.jpg`, { cache: "no-cache" }).catch(() => null);
+    if (r?.ok && (r.headers.get("content-type") ?? "").startsWith("image")) blob = await r.blob();
+  } catch { /* fall back below */ }
+  try {
     const { quoteBlob } = await import("../lib/quoteCard");
-    blob = await quoteBlob({ body: x.body, author: x.author, show_on: x.show_on ?? new Date().toISOString().slice(0, 10), reflection: x.reflection });
+    if (!blob) blob = await quoteBlob({ body: x.body, author: x.author, show_on: x.show_on ?? new Date().toISOString().slice(0, 10), reflection: x.reflection });
   } catch { /* fall back to text */ }
   // 1. the Android app: save the card and open the phone's share sheet (WhatsApp, Instagram, Facebook…)
   if (blob && isNative) {
     try {
       const [{ Filesystem, Directory }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
       const data = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(blob!); });
-      const f = await Filesystem.writeFile({ path: `bcil-daily-bite-${x.show_on ?? "today"}.png`, data, directory: Directory.Cache });
+      const f = await Filesystem.writeFile({ path: `bcil-daily-bite-${x.show_on ?? "today"}.jpg`, data, directory: Directory.Cache });
       await Share.share({ files: [f.uri], text, dialogTitle: "Share the Daily Bite" });
       record(); return true;
     } catch (e) {
@@ -127,7 +135,7 @@ export async function shareBite(x: { id?: number; body: string; author: string; 
   }
   // 2. phone browsers: share the card as a picture
   if (blob) {
-    const file = new File([blob], "BCIL Foundation Daily Bite.png", { type: "image/png" });
+    const file = new File([blob], "BCIL Foundation Daily Bite.jpg", { type: blob.type || "image/png" });
     try {
       if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); record(); return true; }
     } catch (e) { if ((e as Error)?.name === "AbortError") return false; }
