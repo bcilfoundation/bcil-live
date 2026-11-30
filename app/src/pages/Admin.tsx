@@ -2,6 +2,7 @@ import type { Field } from "./Forms";
 import CelebrationsAdmin from "../components/CelebrationsAdmin";
 import FcbHub from "../components/FcbHub";
 import FormBuilder from "../components/FormBuilder";
+import ResponsesView from "../components/ResponsesView";
 import { useEffect, useState } from "react";
 import { PlanTable, downloadPlan, type Goal, type PlanRow } from "./Plan";
 import { useNavigate, useLocation, Link } from "react-router-dom";
@@ -320,7 +321,7 @@ function FormsAdmin({ initial }: { initial?: string }) {
         : (ev.certificates_open ? "Released: people who were checked in (and paid, if they asked for a certificate) can download theirs now." : "Release them after the programme. Only people checked in at the venue get one.")}</small>
     </div>}
     {form && <FeeEditor form={form} onSaved={loadForms} paid={rows.filter((r) => r.paid_at).length} total={rows.length} checkedIn={rows.filter((r) => r.checked_in_at).length} />}
-    <div className="list">{rows.map((r) => (
+    {form && <ResponsesView fields={form.fields} rows={rows} card={(r) => (
       <div key={r.id}><div className="grow">
         <b>{r.answers.full_name || r.answers.name || r.profiles?.full_name || "Member"}</b> <small className="muted">· {fmt(r.created_at)}</small>
         {form?.fee_pesewas ? (r.paid_at ? <span className="pill paid" style={{ marginLeft: 6 }}>Paid</span> : <span className="pill" style={{ marginLeft: 6 }}>Not paid</span>) : null}
@@ -335,7 +336,7 @@ function FormsAdmin({ initial }: { initial?: string }) {
         {form?.slug.startsWith("student-support") && <Review r={r} reload={load} />}
       </div>
         <select value={r.status} onChange={(e) => setStatus(r.id, e.target.value)} aria-label="Status" style={{ width: 130 }}>{["received", "accepted", "waitlist", "declined"].map((s) => <option key={s}>{s}</option>)}</select></div>
-    ))}</div>
+    )} />}
   </>);
 }
 

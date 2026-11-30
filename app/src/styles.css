@@ -1442,3 +1442,18 @@ button.seenby{background:none;border:0;padding:0;cursor:pointer;color:var(--mute
 .room-chat{scrollbar-color:rgba(255,255,255,.35) transparent;scrollbar-width:thin}
 .room-chat::-webkit-scrollbar{width:6px}.room-chat::-webkit-scrollbar-thumb{background:rgba(255,255,255,.35);border-radius:6px}.room-chat::-webkit-scrollbar-track{background:transparent}
 .bite-reg{display:inline-block;margin-top:10px;font-weight:700;font-size:.9rem;color:var(--navy-text,var(--navy))}
+/* form responses: Summary / Question / Individual */
+.rtabs{display:flex;border-bottom:1px solid var(--line);margin:12px 0}
+.rtabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:10px 0;font-weight:600;color:var(--muted);cursor:pointer}
+.rtabs button.on{color:var(--navy-text,var(--navy));border-bottom-color:var(--navy)}
+.rcard{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.rbars{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.rbar{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto 38px;align-items:center;gap:8px;font-size:.88rem}
+.rlab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.rtrack{height:12px;background:var(--panel-2);border-radius:6px;overflow:hidden}.rtrack i{display:block;height:100%;background:var(--navy);border-radius:6px}
+.rbar small{text-align:right}
+.rtext{display:flex;flex-direction:column;gap:4px;margin-top:6px}.rtext div{background:var(--panel-2);border-radius:8px;padding:7px 10px;font-size:.9rem;overflow-wrap:anywhere}
+.ranswer{font-size:1.05rem;overflow-wrap:anywhere}
+.rnav{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 10px}.rnav input{width:64px;text-align:center}
+.rfound{display:flex;flex-direction:column;gap:4px;margin:6px 0}.rfound button{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+.rone{margin-top:10px}
