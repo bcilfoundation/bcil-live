@@ -4,7 +4,7 @@ import FcbHub from "../components/FcbHub";
 import FormBuilder from "../components/FormBuilder";
 import { useEffect, useState } from "react";
 import { PlanTable, downloadPlan, type Goal, type PlanRow } from "./Plan";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import AddAudioTalk from "../components/AddAudioTalk";
@@ -21,7 +21,12 @@ export default function Admin() {
   const { profile, setViewAsMember } = useAuth();
   const navigate = useNavigate();
   // notifications link straight to a tab: /admin?tab=Meetings
-  const [tab, setTab] = useState<Tab>(() => { const t = new URLSearchParams(location.search).get("tab"); return (TABS as readonly string[]).includes(t ?? "") ? (t as Tab) : "FCB 2027"; });
+  const loc = useLocation();
+  const urlTab = () => { const t = new URLSearchParams(loc.search).get("tab"); return (TABS as readonly string[]).includes(t ?? "") ? (t as Tab) : null; };
+  const [tab, setTab] = useState<Tab>(() => urlTab() ?? "FCB 2027");
+  // links inside Admin (e.g. FCB 2027 → Responses) change the address while Admin stays open, so follow them
+  useEffect(() => { const t = urlTab(); if (t) setTab(t); }, [loc.search]);
+  const formParam = new URLSearchParams(loc.search).get("form") ?? undefined;
   if (profile?.role !== "admin" && profile?.role !== "moderator" && profile?.role !== "mentor")
     return <section className="view"><h1>Admin</h1><div className="empty"><b>Admins only</b>Ask a BCIL Foundation admin to give you access.</div></section>;
   const isAdmin = profile.role === "admin";
@@ -34,11 +39,11 @@ export default function Admin() {
       <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}><h1>Admin</h1>
         {!isMentor && <span className="row" style={{ gap: 8 }}><button className="btn ghost" onClick={() => { setViewAsMember(true); navigate("/"); }}>👁 View as member</button>
         <Link className="btn primary" to="/checkin">📷 Scan tickets</Link></span>}</div>
-      <div className="chips">{tabs.map((t) => <button key={t} className="chip" aria-pressed={t === shown} onClick={() => setTab(t)}>{t}</button>)}</div>
+      <div className="chips">{tabs.map((t) => <button key={t} className="chip" aria-pressed={t === shown} onClick={() => { setTab(t); navigate(`/admin?tab=${encodeURIComponent(t)}`, { replace: true }); }}>{t}</button>)}</div>
       {shown === "Daily Bite" && isAdmin && <QuotesAdmin />}
       {shown === "Talks" && isAdmin && <TalksAdmin />}
       {shown === "FCB 2027" && <FcbHub isAdmin={isAdmin} />}
-      {shown === "Forms" && isAdmin && <FormsAdmin initial={new URLSearchParams(location.search).get("form") ?? undefined} />}
+      {shown === "Forms" && isAdmin && <FormsAdmin key={formParam ?? "forms"} initial={formParam} />}
       {shown === "Mentorship" && isAdmin && <MentorshipAdmin />}
       {shown === "Plan 2027" && <PlansAdmin isAdmin={isAdmin} />}
       {shown === "Meetings" && <MeetingsAdmin isAdmin={isAdmin} />}
