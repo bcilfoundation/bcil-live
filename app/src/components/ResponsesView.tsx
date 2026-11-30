@@ -31,6 +31,77 @@ function Bars({ f, rows }: { f: Field; rows: Row[] }) {
   </div>);
 }
 
+const COLORS = ["#3366cc", "#dc3912", "#ff9900", "#109618", "#990099", "#0099c6", "#dd4477", "#66aa00", "#b82e2e", "#316395"];
+const colorAt = (i: number) => COLORS[i % COLORS.length];
+
+/** Draws the chart (title, count, pie, legend) on a canvas, the same as it looks in the app. */
+function chartCanvas(title: string, count: number, data: [string, number][]) {
+  const W = 900, legendH = data.length * 34, H = Math.max(520, 170 + legendH);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#202124"; g.font = "600 28px system-ui, sans-serif"; g.fillText(title.length > 60 ? title.slice(0, 57) + "…" : title, 32, 52);
+  g.fillStyle = "#5f6368"; g.font = "20px system-ui, sans-serif"; g.fillText(`${count} response${count === 1 ? "" : "s"}`, 32, 86);
+  const total = data.reduce((a, [, n]) => a + n, 0) || 1;
+  const cx = 250, cy = 120 + 170, r = 170;
+  let a = -Math.PI / 2;
+  data.forEach(([, n], i) => {
+    const s = (n / total) * Math.PI * 2;
+    g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r, a, a + s); g.closePath();
+    g.fillStyle = colorAt(i); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+    if (n / total >= 0.05) {
+      const m = a + s / 2; g.fillStyle = "#fff"; g.font = "600 20px system-ui, sans-serif"; g.textAlign = "center";
+      g.fillText(`${((n / total) * 100).toFixed(1)}%`, cx + Math.cos(m) * r * 0.62, cy + Math.sin(m) * r * 0.62 + 7); g.textAlign = "left";
+    }
+    a += s;
+  });
+  data.forEach(([v], i) => {
+    const y = 140 + i * 34;
+    g.beginPath(); g.arc(486, y - 7, 9, 0, Math.PI * 2); g.fillStyle = colorAt(i); g.fill();
+    g.fillStyle = "#202124"; g.font = "20px system-ui, sans-serif"; g.fillText(v.length > 34 ? v.slice(0, 32) + "…" : v, 506, y);
+  });
+  return c;
+}
+
+/** Copies the chart picture so it can be pasted into WhatsApp, a slide or a doc; saves it as a picture if copying isn't allowed. */
+async function copyChart(title: string, count: number, data: [string, number][]): Promise<"copied" | "saved"> {
+  const c = chartCanvas(title, count, data);
+  const blob = new Promise<Blob>((res) => c.toBlob((b) => res(b!), "image/png"));
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    return "copied";
+  } catch {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(await blob);
+    a.download = `${title.replace(/[^a-z0-9]+/gi, " ").trim().slice(0, 60) || "chart"}.png`; a.click();
+    return "saved";
+  }
+}
+
+function Pie({ f, rows }: { f: Field; rows: Row[] }) {
+  const data = tally(f, rows);
+  const total = data.reduce((a, [, n]) => a + n, 0) || 1;
+  const [msg, setMsg] = useState("");
+  let a = -Math.PI / 2;
+  const R = 90, C = 100;
+  return (<>
+    <button className="linkbtn rcopy" onClick={async () => { const r = await copyChart(f.label, data.reduce((x, [, n]) => x + n, 0), data); setMsg(r === "copied" ? "Copied ✓ Paste it anywhere" : "Saved as a picture ✓"); setTimeout(() => setMsg(""), 2500); }}>
+      📋 {msg || "Copy chart"}</button>
+    <div className="rpie">
+      <svg viewBox="0 0 200 200" role="img" aria-label={`${f.label} pie chart`}>
+        {data.length === 1 ? <circle cx={C} cy={C} r={R} fill={colorAt(0)} /> : data.map(([v, n], i) => {
+          const s = (n / total) * Math.PI * 2, x1 = C + R * Math.cos(a), y1 = C + R * Math.sin(a);
+          const x2 = C + R * Math.cos(a + s), y2 = C + R * Math.sin(a + s), m = a + s / 2;
+          const el = <g key={v}><path d={`M${C},${C} L${x1},${y1} A${R},${R} 0 ${s > Math.PI ? 1 : 0} 1 ${x2},${y2} Z`} fill={colorAt(i)} stroke="#fff" strokeWidth="1" />
+            {n / total >= 0.05 && <text x={C + Math.cos(m) * R * 0.6} y={C + Math.sin(m) * R * 0.6 + 4} textAnchor="middle" fontSize="11" fill="#fff" fontWeight="600">{((n / total) * 100).toFixed(1)}%</text>}</g>;
+          a += s; return el;
+        })}
+        {data.length === 1 && <text x={C} y={C + 4} textAnchor="middle" fontSize="13" fill="#fff" fontWeight="600">100%</text>}
+      </svg>
+      <ul>{data.map(([v, n], i) => <li key={v}><i style={{ background: colorAt(i) }} />{v} <small className="muted">({n})</small></li>)}</ul>
+    </div>
+  </>);
+}
+
 function TextList({ f, rows }: { f: Field; rows: Row[] }) {
   const [all, setAll] = useState(false);
   const vals = rows.map((r) => r.answers[f.key]).filter((v) => v?.trim());
@@ -68,7 +139,8 @@ export default function ResponsesView<T extends Row>({ fields, rows, card }: { f
       return (<div key={f.key} className="card rcard">
         <b>{f.label}</b><small className="muted">{answered.toLocaleString()} response{answered === 1 ? "" : "s"}</small>
         {f.type === "file" ? <small className="muted">{answered} file{answered === 1 ? "" : "s"} uploaded. Open them under Individual.</small>
-          : CHOICE.has(f.type) || f.type === "date" ? <Bars f={f} rows={rows} />
+          : f.type === "select" || f.type === "radio" ? <Pie f={f} rows={rows} />
+          : f.type === "checkbox" || f.type === "date" ? <Bars f={f} rows={rows} />
           : <TextList f={f} rows={rows} />}
       </div>);
     })}
