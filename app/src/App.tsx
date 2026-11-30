@@ -1,6 +1,7 @@
 import { signOutHere } from "./lib/accounts";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import AddToStatusSheet from "./components/AddToStatus";
+import DonatePopup from "./components/DonatePopup";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Privacy from "./pages/Privacy";
 import Thanks from "./pages/Thanks";
@@ -130,6 +131,7 @@ export default function App() {
         </header>
         <UpdateBanner />
         <AddToStatusSheet />
+        <DonatePopup />
         <GetApp />
         <main className={pathname === "/live" ? "inroom" : ""}>
           <Suspense fallback={<div className="center muted">Loading…</div>}>
