@@ -61,7 +61,7 @@ function BookSheet({ b, isStaff, close, edit }: { b: ShopBook; isStaff: boolean;
           <div><h2 style={{ margin: 0 }}>{b.title}</h2><p className="muted" style={{ margin: "4px 0" }}>by {b.author}</p>{b.price_text && <b>{b.price_text}</b>}</div>
         </div>
         {b.description && <p className="prewrap">{b.description}</p>}
-        {b.amazon_url && <button className="btn primary" onClick={() => openLink(b.amazon_url!)}>🛒 Buy on Amazon</button>}
+        {b.amazon_url && <button className="btn primary" onClick={() => openLink(b.amazon_url!)}>🛒 Buy the paperback on Amazon</button>}
         {b.sellers.length > 0 && <>
           <h3 style={{ margin: "6px 0 0" }}>Get a copy near you</h3>
           <div className="sellers">{b.sellers.map((s, i) => (
