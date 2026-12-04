@@ -40,11 +40,11 @@ export default function Privacy() {
       <p>BCIL Foundation programmes include students under 18. Members marked as under 18 can only connect and exchange direct messages with BCIL Foundation staff and mentors, and all community spaces are moderated. Anyone can report a message or a person from within the app.</p>
 
       <h2>How long we keep it</h2>
-      <p>We keep your information while your account is open. When you delete your account, your profile, messages, posts, friendships and other content are deleted. Records of gifts are kept for the foundation's financial accounts, but are no longer linked to you.</p>
+      <p>We keep your information while your account is open. When you delete your account, your profile, messages, posts, friendships and other content are deleted. Records of gifts and payments are kept for the foundation's financial accounts, and event registrations are kept for attendance numbers, but both are no longer linked to you and your name, email and phone are removed from them.</p>
 
       <h2 id="delete">Deleting your account</h2>
       <DeleteAccount />
-      <p>You can delete your account with the button above while signed in. This is immediate and permanent. If you cannot sign in, email <a href="mailto:info@bcilfoundation.org?subject=Delete%20my%20BCIL%20Live%20account">info@bcilfoundation.org</a> from the email address on your account and we will delete it within 7 days.</p>
+      <p>You can delete your account in the app under Settings › Privacy and security › Delete my account, or at live.bcilfoundation.org/delete-account. This is immediate and permanent. If you cannot sign in, email <a href="mailto:info@bcilfoundation.org?subject=Delete%20my%20BCIL%20Foundation%20account">info@bcilfoundation.org</a> from the email address on your account and we will delete it within 7 days.</p>
 
       <h2>Your rights</h2>
       <p>Under Ghana's Data Protection Act, 2012 (Act 843) and other laws that may apply to you, you can ask to see, correct or delete your information. Email us and we will respond within 30 days.</p>
@@ -56,20 +56,9 @@ export default function Privacy() {
   );
 }
 
-// Account deletion lives here (not in the everyday menu). App stores require apps to offer it.
+// Account deletion: the full screen is in Settings › Privacy and security; this links there.
 function DeleteAccount() {
   const [signedIn, setSignedIn] = useState(false);
-  const [msg, setMsg] = useState("");
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session)); }, []);
-  if (!signedIn) return null;
-  async function del() {
-    const typed = window.prompt("This permanently deletes your BCIL Foundation account, your messages, posts and friends. It cannot be undone.\n\nType DELETE to confirm.");
-    if (typed?.trim().toUpperCase() !== "DELETE") return;
-    const { error } = await supabase.rpc("delete_my_account");
-    if (error) { setMsg("Could not delete your account: " + error.message); return; }
-    await supabase.auth.signOut();
-    alert("Your account has been deleted.");
-    location.href = import.meta.env.BASE_URL;
-  }
-  return <p><button className="linkbtn" style={{ color: "var(--live)", textDecoration: "underline" }} onClick={del}>Delete my account</button>{msg && <span className="err"> {msg}</span>}</p>;
+  return <p><a className="btn danger sm" href={`${import.meta.env.BASE_URL}${signedIn ? "settings/delete" : "delete-account"}`}>Delete my account</a></p>;
 }

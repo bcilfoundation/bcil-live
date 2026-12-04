@@ -4,6 +4,7 @@ import AddToStatusSheet from "./components/AddToStatus";
 import DonatePopup from "./components/DonatePopup";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Privacy from "./pages/Privacy";
+import DeleteAccountInfo from "./pages/DeleteAccountInfo";
 import Thanks from "./pages/Thanks";
 import { useAuth } from "./lib/auth";
 import { isNative } from "./lib/native";
@@ -82,13 +83,15 @@ export default function App() {
   useEffect(() => {
     if (loading) return;
     try {
-      if (!session) { if (pathname !== "/" && !/^\/(privacy|register|t|c|thanks)(\/|$)/.test(pathname)) localStorage.setItem("bcil.after", pathname + search); }
+      if (!session) { if (pathname !== "/" && !/^\/(privacy|delete-account|register|t|c|thanks)(\/|$)/.test(pathname)) localStorage.setItem("bcil.after", pathname + search); }
       else { const after = localStorage.getItem("bcil.after"); if (after) { localStorage.removeItem("bcil.after"); if (after !== pathname + search) go(after, { replace: true }); } }
     } catch { /* ignore */ }
   }, [session?.user.id, loading]);
   const nav = NAV.filter(([to]) => to !== "/donate" || paymentsOn(isStaff) || !!MOMO);
   // the privacy policy is public, so the app stores and visitors can read it without signing in
   if (pathname === "/privacy") return <main className="public"><Privacy /></main>;
+  // public page for app-store account deletion; signed-in members go straight to the delete screen
+  if (pathname === "/delete-account") return session ? <Navigate to="/settings/delete" replace /> : <main className="public"><DeleteAccountInfo /></main>;
   // registration and tickets are public: people register for programmes with or without an account
   const reg = pathname.match(/^\/register\/([\w-]+)\/?$/), tk = pathname.match(/^\/t\/([0-9a-f-]{36})\/?$/i);
   if (reg) return <main className="public"><Suspense fallback={<p className="muted">Loading…</p>}><Register slug={reg[1]} /></Suspense></main>;

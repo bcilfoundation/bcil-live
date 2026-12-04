@@ -19,6 +19,7 @@ import { startTour } from "../components/Tour";
 const SECTIONS: Record<string, string> = {
   accounts: "Switch account", notifications: "Notifications", appearance: "Appearance and chat wallpaper",
   saved: "Photos and saved", privacy: "Privacy and security", profile: "Complete your profile",
+  delete: "Delete your account",
 };
 
 export default function Settings() {
@@ -43,6 +44,7 @@ export default function Settings() {
       {section === "saved" && <Saved />}
       {section === "privacy" && <Privacy />}
       {section === "profile" && <ProfileSteps onEdit={() => { nav("/settings"); setEditing(true); }} />}
+      {section === "delete" && <DeleteAccount />}
     </section>
   );
   const steps = profileSteps(profile);
@@ -211,9 +213,40 @@ function Privacy() {
         <button className="setrow" onClick={async () => { if (!window.confirm("Sign out of BCIL Foundation on every other phone and computer?")) return; await supabase.auth.signOut({ scope: "others" }); setMsg("Signed out on your other devices."); }}>
           <span className="seticon">📱</span><span className="grow">Sign out on other devices<small className="muted">Use this if you lost a phone or signed in somewhere else</small></span><span className="chev">›</span></button>
         <Row to="/privacy" icon="📄" label="Privacy policy" />
+        {!profile?.is_org && <Link className="setrow danger" to="/settings/delete"><span className="seticon" aria-hidden="true">🗑</span><span className="grow">Delete my account</span><span className="chev" aria-hidden="true">›</span></Link>}
       </div>
       {msg && <p className="muted small">{msg}</p>}
     </>
+  );
+}
+
+// Delete your account: says what goes and what stays, then asks the member to type DELETE.
+function DeleteAccount() {
+  const { profile } = useAuth();
+  const nav = useNavigate();
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (profile?.is_org) return <div className="card"><p>The BCIL Foundation organisation account can't be deleted from the app.</p></div>;
+  async function del() {
+    if (typed.trim().toUpperCase() !== "DELETE") { setErr("Type DELETE to confirm."); return; }
+    setBusy(true); setErr("");
+    const { error } = await supabase.rpc("delete_my_account");
+    if (error) { setBusy(false); setErr("Your account couldn't be deleted. Try again, or email info@bcilfoundation.org."); return; }
+    await signOutHere();
+    window.location.href = import.meta.env.BASE_URL + "?deleted=1";
+  }
+  return (
+    <div className="card delacct">
+      <p>This removes your profile and photo, your chats and messages, friends, statuses, saved talks, Plan 2027 and Meet Solomon requests.</p>
+      <p className="muted small">Records of gifts and payments are kept for the BCIL Foundation accounts, and your event registrations are kept for attendance numbers. Both are no longer linked to you, and your name, email and phone are removed from them.</p>
+      <p className="muted small"><b>This can't be undone.</b></p>
+      <label className="small" htmlFor="deltype">Type DELETE to confirm</label>
+      <input id="deltype" className="input" value={typed} autoComplete="off" onChange={(e) => { setTyped(e.target.value); setErr(""); }} placeholder="DELETE" />
+      {err && <p className="err small">{err}</p>}
+      <button className="btn danger" disabled={busy} onClick={del}>{busy ? "Deleting…" : "Delete my account"}</button>
+      <button className="btn ghost" onClick={() => nav("/settings/privacy")}>Keep my account</button>
+    </div>
   );
 }
 
