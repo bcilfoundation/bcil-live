@@ -27,6 +27,9 @@ export default function Privacy() {
       <h2>How we use it</h2>
       <p>To run the app: sign you in, show your posts and messages to the people they are meant for, run live sessions, send you notifications you have turned on, manage programme registrations, and keep the community safe (moderators can review reported content). We do not sell your information or use it for advertising.</p>
 
+      <h2>Child safety</h2>
+      <p>BCIL Foundation does not tolerate child sexual abuse or exploitation. Read our <a href={`${import.meta.env.BASE_URL}child-safety`}>child safety standards</a>.</p>
+
       <h2>Who processes it for us</h2>
       <ul>
         <li><b>Supabase</b> (database, sign-in and file storage, hosted in the European Union)</li>
