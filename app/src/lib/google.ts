@@ -25,6 +25,20 @@ export async function signInWithGoogle() {
   await Browser.open({ url: data.url, presentationStyle: "popover" });
 }
 
+// "Sign in with Apple" (iPhone, iPad and the website; Apple requires it wherever Google sign-in is offered on iPhone).
+// Same flow as Google: the website goes to Apple and back; the app opens Apple's page and returns via APP_RETURN.
+export async function signInWithApple() {
+  if (!isNative) {
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "apple", options: { redirectTo: window.location.origin + import.meta.env.BASE_URL } });
+    if (error) throw error;
+    return;
+  }
+  const { data, error } = await supabase.auth.signInWithOAuth({ provider: "apple", options: { redirectTo: APP_RETURN, skipBrowserRedirect: true } });
+  if (error) throw error;
+  const { Browser } = await import("@capacitor/browser");
+  await Browser.open({ url: data.url, presentationStyle: "popover" });
+}
+
 /** In the Android app, finish a Google sign-in when the browser hands back to us. Call once at start-up. */
 export async function listenForAppSignIn() {
   if (!isNative) return;

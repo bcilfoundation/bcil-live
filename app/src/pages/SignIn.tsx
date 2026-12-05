@@ -1,6 +1,7 @@
+import { Capacitor } from "@capacitor/core";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { signInWithGoogle } from "../lib/google";
+import { signInWithGoogle, signInWithApple } from "../lib/google";
 import { passkeySupported } from "../lib/passkey";
 import { savedAccounts, switchTo } from "../lib/accounts";
 import Avatar from "../components/Avatar";
@@ -8,6 +9,9 @@ import GetApp from "../components/GetApp";
 
 // Turn on once the Google provider is switched on in Supabase
 const GOOGLE_READY = true;
+// Switch on once the Apple provider is set up in Supabase (needs the approved Apple Developer account).
+const APPLE_READY = false;
+const SHOW_APPLE = APPLE_READY && Capacitor.getPlatform() !== "android";
 
 // Sign in / create an account with email and password (works in any country).
 // New accounts confirm their email with a 6-digit code; forgotten passwords are reset with a code too.
@@ -123,6 +127,7 @@ export default function SignIn() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
           Continue with email</button>
         {GOOGLE_READY && <button type="button" className="welcome-btn alt" disabled={busy} onClick={() => task(signInWithGoogle)}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>}
+        {SHOW_APPLE && <button type="button" className="welcome-btn apple" disabled={busy} onClick={() => task(signInWithApple)}><svg width="17" height="17" viewBox="0 0 814 1000" aria-hidden="true"><path fill="currentColor" d="M788 341c-6 4-108 62-108 190 0 148 130 200 134 202-1 3-21 72-69 142-43 62-88 124-157 124s-87-40-166-40c-77 0-104 41-167 41s-107-57-157-127C40 790 0 667 0 550c0-187 122-287 241-287 64 0 117 42 157 42 38 0 98-45 171-45 28 0 128 3 194 81zM558 168c30-36 51-85 51-135 0-7-1-14-2-20-48 2-106 32-140 72-27 31-53 80-53 130 0 8 1 15 2 18 3 0 8 1 13 1 43 0 98-29 129-66z"/></svg>Sign in with Apple</button>}
         {fp && <button type="button" className="welcome-btn alt" disabled={busy} onClick={() => task(async () => {
           const { error } = await supabase.auth.signInWithPasskey();
           if (error) throw new Error(/cancel|abort|NotAllowed|not allowed/i.test(error.message) ? "Fingerprint sign-in was cancelled." : /not found|no passkey|credential/i.test(error.message) ? "No fingerprint sign-in is set up for this device yet. Sign in another way, then turn it on." : error.message);
