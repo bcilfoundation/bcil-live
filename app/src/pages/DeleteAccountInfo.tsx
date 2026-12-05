@@ -19,6 +19,13 @@ export default function DeleteAccountInfo() {
       <h2>By email</h2>
       <p>If you can't sign in, email <a href="mailto:info@bcilfoundation.org?subject=Delete%20my%20BCIL%20Foundation%20account">info@bcilfoundation.org</a> from the email address on your account (or tell us the phone number you sign in with). We'll confirm it's you and delete the account within 7 days.</p>
 
+      <h2 id="some-data">Delete some of your data without deleting your account</h2>
+      <ul>
+        <li><b>Messages and posts:</b> press and hold (or tap ⋯ on) your own message, comment, status or group post, then choose <b>Delete</b>.</li>
+        <li><b>Photos:</b> delete the message, status or group post that holds the photo. To remove your profile photo, edit your profile in Settings.</li>
+        <li><b>Anything else:</b> email <a href="mailto:info@bcilfoundation.org?subject=Delete%20some%20of%20my%20data">info@bcilfoundation.org</a> and tell us what to remove, such as your listening history or a form you filled in. We'll do it within 7 days.</li>
+      </ul>
+
       <h2>What is deleted</h2>
       <ul>
         <li>Your account, name, email or phone sign-in, profile photo and bio</li>
