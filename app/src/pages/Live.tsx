@@ -6,7 +6,7 @@ import { initials, supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { uploadPhoto } from "../lib/media";
 import { CAM_BGS, photoToBg, type CamBg } from "../lib/camBackground";
-import { PAID_GIFTS, PAYMENTS_ENABLED, TEST_NOTE, paymentsOn, startPayment } from "../lib/pay";
+import { PAID_GIFTS, PAYMENTS_ENABLED, TEST_NOTE, giftsOn, paymentsOn, startPayment } from "../lib/pay";
 import { useLive, agoraUid, REACTIONS, GIFTS, type Line } from "../lib/LiveContext";
 import PersonSheet from "../components/PersonSheet";
 import { InvitePicker, InviteSheet, noPicks, pickCount, sendInvites, type Picks } from "../components/LiveInvite";
@@ -590,7 +590,7 @@ function PreJoin({ openBg, label }: { openBg: () => void; label: string }) {
 // Gifts: free ones for everyone, and (once giving is on) paid gifts where 100% goes to BCIL Foundation
 function GiftSheet({ close }: { close: () => void }) {
   const L = useLive();
-  const canPay = paymentsOn(L.isStaff);
+  const canPay = giftsOn(L.isStaff);
   const [tab, setTab] = useState<"free" | "support">(canPay ? "support" : "free");
   const [busy, setBusy] = useState("");
   const pay = async (g: (typeof PAID_GIFTS)[number]) => {

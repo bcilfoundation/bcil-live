@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { PAYMENTS_ENABLED, TEST_NOTE, paymentsOn, startPayment } from "../lib/pay";
+import { IOS_APP, PAYMENTS_ENABLED, TEST_NOTE, giftsOn, giveOnWebsite, paymentsOn, startPayment } from "../lib/pay";
 import { useAuth } from "../lib/auth";
 import LicenceViewer from "../components/LicenceViewer";
 
@@ -20,7 +20,7 @@ const STATUS: Record<string, string> = { paid: "Received", pending: "Waiting for
 export default function Give() {
   const { isStaff } = useAuth();
   const [lic, setLic] = useState(false);
-  const canPay = paymentsOn(isStaff);
+  const canPay = giftsOn(isStaff);
   const [amount, setAmount] = useState("50");
   const [purpose, setPurpose] = useState(PURPOSES[0]);
   const [error, setError] = useState("");
@@ -56,9 +56,16 @@ export default function Give() {
       <p className="muted">Your gift helps students through Finding Campus Balance, mentorship, Campus Sync and more. 100% goes to BCIL Foundation. GH₵ 20 covers one student's refreshment at FCB, and GH₵ 5,000 buys a laptop for a student.</p>
       <p className="npo-line">✅ Licensed National Non-Profit Organisation in Ghana · Licence No. NPOS/CR02/LN04364/26 · <button className="linkbtn" onClick={() => setLic(true)}>View licence</button>{lic && <LicenceViewer onClose={() => setLic(false)} />}</p>
       {canPay && !PAYMENTS_ENABLED && <p className="testnote">{TEST_NOTE}</p>}
-      {!paymentsOn(isStaff) && MOMO && <MomoCard />}
+      {IOS_APP && (
+        <div className="card stack">
+          <b>Give on our website</b>
+          <p className="muted">Donations to BCIL Foundation are made on our secure website, with Mobile Money (MTN, Telecel, AT) or card.</p>
+          <button className="btn primary" onClick={() => giveOnWebsite()}>Donate on bcilfoundation.org</button>
+        </div>
+      )}
+      {!canPay && MOMO && <MomoCard />}
       {!canPay ? (
-        !MOMO && <div className="card"><b>Donating in the app opens soon.</b><p className="muted">We're finishing setup with our payment provider. Thank you for wanting to help!</p></div>
+        !MOMO && !IOS_APP && <div className="card"><b>Donating in the app opens soon.</b><p className="muted">We're finishing setup with our payment provider. Thank you for wanting to help!</p></div>
       ) : (
         <form className="card stack" onSubmit={submit}>
           <div className="chips">{AMOUNTS.map((a) => <button type="button" key={a} className="chip" aria-pressed={amount === String(a)} onClick={() => setAmount(String(a))}>GH₵ {a}</button>)}</div>

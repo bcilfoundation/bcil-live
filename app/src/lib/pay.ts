@@ -1,5 +1,6 @@
 // Giving to BCIL Foundation through Paystack (Mobile Money or card). All money goes to BCIL Foundation.
 import { supabase } from "./supabase";
+import { Capacitor } from "@capacitor/core";
 import { isNative } from "./native";
 
 // Switch on once Paystack has approved BCIL Foundation's account and the give + paystack-webhook functions have the secret key
@@ -7,6 +8,14 @@ export const PAYMENTS_ENABLED = true;
 // While Paystack is in test mode, only admins and moderators see paid gifts and Give (fake money, for testing)
 export const PAYMENTS_TEST_FOR_STAFF = true;
 export const paymentsOn = (isStaff: boolean) => PAYMENTS_ENABLED || (PAYMENTS_TEST_FOR_STAFF && isStaff);
+// In the iPhone app, Apple only allows donations to a nonprofit through Safari (or Apple Pay), so donations
+// and paid live gifts are given on the website there. Programme and event fees stay in the app (real-world services).
+export const IOS_APP = Capacitor.getPlatform() === "ios";
+export const giftsOn = (isStaff: boolean) => paymentsOn(isStaff) && !IOS_APP;
+export async function giveOnWebsite() {
+  const { Browser } = await import("@capacitor/browser");
+  await Browser.open({ url: "https://live.bcilfoundation.org/donate?from=ios", presentationStyle: "fullscreen" });
+}
 export const TEST_NOTE = "Test mode: no real money is taken. Use Paystack's test card or test Mobile Money.";
 
 // Live gift prices in Ghana cedis (keep in step with supabase/functions/give/index.ts)

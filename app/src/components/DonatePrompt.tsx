@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { paymentsOn, startPayment } from "../lib/pay";
+import { IOS_APP, giftsOn, giveOnWebsite, startPayment } from "../lib/pay";
 import { useAuth } from "../lib/auth";
 
 // A small, polite ask to support BCIL Foundation, shown right after someone finishes something.
@@ -30,7 +30,7 @@ export default function DonatePrompt({ where, purpose = "Where it's needed most"
   useEffect(() => { if (show && !always && where !== "home") markSeen(key); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!show || hidden) return null;
   const [title, body] = COPY[where];
-  const canPay = paymentsOn(isStaff);
+  const canPay = giftsOn(isStaff);
   async function give() {
     setBusy(true); setMsg("");
     try { await startPayment({ kind: "donation", amount_cedis: 20, purpose }); setMsg("Finish on the Paystack page. Thank you!"); }
@@ -45,7 +45,8 @@ export default function DonatePrompt({ where, purpose = "Where it's needed most"
         <p className="muted">{body}</p>
         <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {canPay && <button className="btn primary sm" disabled={busy} onClick={give}>{busy ? "Opening Paystack…" : "Give GH₵ 20"}</button>}
-          <button className="btn ghost sm" onClick={() => nav("/donate")}>{canPay ? "Other amount" : "Ways to give"}</button>
+          {IOS_APP && <button className="btn primary sm" onClick={() => giveOnWebsite()}>Donate on our website</button>}
+          {!IOS_APP && <button className="btn ghost sm" onClick={() => nav("/donate")}>{canPay ? "Other amount" : "Ways to give"}</button>}
           {!always && <button className="linkbtn" onClick={() => { markSeen(key); setHidden(true); }}>Not now</button>}
         </div>
         {msg && <small className="muted">{msg}</small>}
