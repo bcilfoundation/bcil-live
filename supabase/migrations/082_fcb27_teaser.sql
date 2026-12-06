@@ -36,7 +36,9 @@ begin
   -- every group chat (community groups, announcements and Campus Sync clubs)
   for g in select id from rooms where kind in ('group', 'announcements') loop
     if exists (select 1 from messages where room_id = g.id and user_id = org and attachment_url = img) then continue; end if;
-    insert into room_members (room_id, user_id) values (g.id, org) on conflict do nothing;
+    if not exists (select 1 from room_members where room_id = g.id and user_id = org) then
+      insert into room_members (room_id, user_id) values (g.id, org);
+    end if;
     begin
       insert into messages (room_id, user_id, body, attachment_url, attachment_name, attachment_type)
         values (g.id, org, msg, img, 'Finding Campus Balance 2027.png', 'image');
