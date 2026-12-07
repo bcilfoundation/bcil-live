@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("TICKET_FROM");
   if (!key || !from) return json({ sent: 0, reason: "email not set up" });
   const { issue, test } = await req.json().catch(() => ({}));
-  if (!/^\d{4}-\d{2}$/.test(issue ?? "")) return json({ error: "bad issue" }, 400);
+  if (!/^\d{4}-\d{2}(-[a-z0-9-]+)?$/.test(issue ?? "")) return json({ error: "bad issue" }, 400);
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, secretKey(), { auth: { persistSession: false } });
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
