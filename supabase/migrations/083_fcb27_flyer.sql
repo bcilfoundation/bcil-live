@@ -1,6 +1,6 @@
 -- Finding Campus Balance 2027 main flyer, 7 Dec 2026:
 -- a DM to every member and a post in every group chat from the BCIL Foundation account,
--- and a Home card (replacing the teaser card) until the event on 23 January.
+-- and a big featured banner at the top of Home (sort -1), replacing the teaser card, until the event on 23 January.
 -- Safe to run twice: anyone or any group that already has it is skipped.
 do $$
 declare
@@ -62,7 +62,7 @@ insert into public.home_posts (title, body, image_url, link_url, link_label, end
 select 'Finding Campus Balance 2027',
        'Saturday 23 January 2027, 8:00 AM, Auditorium 900, University of Cape Coast. With Prof. Eunice Amissah and Prof. Georgina Yaa Oduro, hosted by Solomon Agbesi. Free entry.',
        'https://live.bcilfoundation.org/flyers/fcb27-flyer.jpg',
-       '/register/fcb27-registration', 'Register free', date '2027-01-23', true, 0
+       '/register/fcb27-registration', 'Register free', date '2027-01-23', true, -1
 where not exists (select 1 from public.home_posts where image_url = 'https://live.bcilfoundation.org/flyers/fcb27-flyer.jpg');
 
 select 'FCB 2027 flyer = posted' as status;

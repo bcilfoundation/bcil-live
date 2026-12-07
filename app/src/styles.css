@@ -1473,3 +1473,12 @@ button.seenby{background:none;border:0;padding:0;cursor:pointer;color:var(--mute
 .welcome-btn.apple{min-height:48px;font-weight:600;font-size:.98rem;background:#000;color:#fff;border:1px solid #fff}
 .msglink{color:#0b63c5;text-decoration:underline;word-break:break-all}
 .msg.mine .msglink{color:#0a5c36}
+/* featured banner at the top of Home */
+.featured{position:relative;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#0b2a5b,#123d7d);color:#fff;box-shadow:0 8px 24px rgba(11,42,91,.28);border:2px solid #f4b400}
+.featured-tag{position:absolute;top:10px;left:10px;z-index:1;background:#f4b400;color:#0b2a5b;font-weight:800;font-size:.75rem;padding:4px 10px;border-radius:999px;letter-spacing:.02em}
+.featured-img{display:block;width:100%;padding:0;border:0;background:#0b2a5b;cursor:pointer}
+.featured-img img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain}
+.featured-body{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px}
+.featured-title{font-size:1.25rem;line-height:1.25}
+.featured-body p{margin:0;font-size:.92rem;opacity:.9}
+.featured-cta{align-self:stretch;margin-top:6px;background:#f4b400;color:#0b2a5b;border-color:#f4b400;font-weight:800;font-size:1.05rem;padding:12px}

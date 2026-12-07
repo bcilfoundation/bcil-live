@@ -1,6 +1,6 @@
 import DonatePrompt from "../components/DonatePrompt";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { isNative } from "../lib/native";
@@ -18,7 +18,7 @@ import { EVENT_COLS, bgFor, countdown, img, isOnNow, nextSession, sessions, when
 
 type Quote = { id: number; body: string; author: string; show_on: string };
 type Session = { id: string; title: string; starts_at: string; status: string };
-type Post = { id: string; title: string; body: string | null; image_url: string | null; link_url: string | null; link_label: string | null; ends_on: string | null; published: boolean; video_url?: string | null };
+type Post = { id: string; title: string; body: string | null; image_url: string | null; link_url: string | null; link_label: string | null; ends_on: string | null; published: boolean; video_url?: string | null; sort?: number };
 type NewItem = { id: string; title: string; sub: string; cover: string | null; to: string; at: string; icon: string };
 const NEW_FOR_DAYS = 7;   // new books and talks stay on Home this long
 
@@ -101,7 +101,9 @@ export default function Home() {
       cta: reg ? { label: "🎟 My ticket", to: `/events/${e.slug}` } : canReg ? { label: "Register · free", to: `/forms?form=${e.form_slug}` } : { label: "Details", to: `/events/${e.slug}` },
       cta2: reg || canReg ? { label: "Details", to: `/events/${e.slug}` } : undefined });
   });
-  posts.forEach((p) => slides.push({ key: "post-" + p.id, tone: "purple", image: p.image_url, eyebrow: p.video_url ? "▶ Watch" : "📢 Announcement", title: p.title, sub: p.body ?? undefined,
+  // a post with a sort below 0 is the featured banner at the top of Home (e.g. the FCB 2027 flyer), not a slide
+  const featured = posts.filter((p) => (p.sort ?? 0) < 0);
+  posts.filter((p) => (p.sort ?? 0) >= 0).forEach((p) => slides.push({ key: "post-" + p.id, tone: "purple", image: p.image_url, eyebrow: p.video_url ? "▶ Watch" : "📢 Announcement", title: p.title, sub: p.body ?? undefined,
     cta: p.video_url ? { label: "▶ Play", onClick: () => setVideo(p) } : p.link_url ? { label: p.link_label || "Learn more", to: p.link_url } : undefined,
     cta2: p.video_url && p.link_url ? { label: p.link_label || "Full video", to: p.link_url } : undefined }));
   (stories ?? []).forEach((p) => slides.push({ key: "story-" + p.id, tone: "navy", image: p.image, eyebrow: `Story · ${new Date(p.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
@@ -117,6 +119,7 @@ export default function Home() {
       </div>
       {profile && <FingerprintOffer />}
 
+      {featured.map((p) => <FeaturedPost key={p.id} p={p} />)}
       <Spotlight slides={slides} />
       {isStaff && <button className="linkbtn hpost-add" onClick={() => setManage((m) => !m)}>{manage ? "Done with announcements" : "✏️ Add or edit announcements"}</button>}
       {isStaff && manage && <HomePosts />}
@@ -258,5 +261,22 @@ function BiteCard({ q }: { q: Quote }) {
       </div>
       <Link to="/register/fcb27-registration" className="bite-reg">🎟 Register for Finding Campus Balance 2027 →</Link>
     </div>
+  );
+}
+
+// The big banner at the top of Home: the whole flyer, never cropped, with one clear button
+function FeaturedPost({ p }: { p: Post }) {
+  const nav = useNavigate();
+  const go = () => { if (p.link_url) nav(p.link_url); };
+  return (
+    <article className="featured">
+      <span className="featured-tag">🔥 Featured</span>
+      {p.image_url && <button className="featured-img" onClick={go} aria-label={p.link_label || p.title}><img src={p.image_url} alt={p.title} /></button>}
+      <div className="featured-body">
+        <b className="featured-title">{p.title}</b>
+        {p.body && <p>{p.body}</p>}
+        {p.link_url && <button className="btn primary featured-cta" onClick={go}>{p.link_label || "Learn more"} →</button>}
+      </div>
+    </article>
   );
 }
