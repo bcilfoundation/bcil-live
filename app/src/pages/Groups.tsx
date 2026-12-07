@@ -8,6 +8,7 @@ import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { timeAgo } from "../components/TopBar";
 import PersonSheet from "../components/PersonSheet";
+import { useLinkify } from "../components/Linkify";
 
 export type Group = {
   id: string; name: string; kind: string; category: string; description: string | null; school: string | null;
@@ -137,6 +138,7 @@ type Post = { id: number; user_id: string; body: string; image_url: string | nul
 type Member = { user_id: string; role: string; profiles: { full_name: string; avatar_url: string | null; bio: string | null } | null };
 
 export function GroupPage() {
+  const linkify = useLinkify();
   const { id } = useParams();
   const { session, isStaff } = useAuth();
   const me = session!.user.id;
@@ -257,7 +259,7 @@ export function GroupPage() {
               <div className="row"><Avatar name={p.profiles?.full_name} url={p.profiles?.avatar_url} size={38} />
                 <div className="grow"><b>{p.profiles?.full_name}</b><small className="muted"> · {timeAgo(p.created_at)}</small></div>
                 {(p.user_id === me || isStaff) && <button className="linkbtn" onClick={async () => { if (window.confirm("Delete this update?")) { await supabase.from("group_posts").delete().eq("id", p.id); loadPosts(); } }}>Delete</button>}</div>
-              <p className="prewrap">{p.body}</p>
+              <p className="prewrap">{linkify(p.body)}</p>
               {p.image_url && <img className="postimg" src={p.image_url} alt="" loading="lazy" />}
             </article>
           ))}

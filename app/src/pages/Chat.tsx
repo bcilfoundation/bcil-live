@@ -17,6 +17,7 @@ import { shrink } from "../lib/media";
 import { isNative } from "../lib/native";
 import { useLive } from "../lib/LiveContext";
 import { addToStatus } from "../components/AddToStatus";
+import { useLinkify } from "../components/Linkify";
 
 type Conv = { id: string; name: string; sub: string; avatar?: string | null; kind: "group" | "dm" | "announcements"; read_only: boolean; cover?: string | null; members?: number; otherId?: string; leader?: boolean;
   category?: string; at?: string | null; last?: { body: string | null; type: string | null; user: string | null; name: string | null } };
@@ -503,13 +504,14 @@ export default function Chat() {
     ...(canTagAll && "everyone".startsWith(mentionQ) ? [{ id: "everyone", name: "everyone", avatar: null as string | null, role: "" }] : []),
     ...members.filter((p) => p.id !== me && p.name.toLowerCase().includes(mentionQ)).slice(0, 6),
   ];
+  const linkify = useLinkify();
   // show @names of tagged people (and @everyone) in bold
   const withTags = (m: Msg) => {
     const names = members.filter((p) => m.mentions?.includes(p.id)).map((p) => "@" + p.name);
     if (m.mention_all) names.push("@everyone");
-    if (!names.length) return m.body;
+    if (!names.length) return linkify(m.body);
     const esc = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    return m.body.split(new RegExp(`(${esc.join("|")})`, "g")).map((part, i) => names.includes(part) ? <b key={i} className="tagged">{part}</b> : part);
+    return m.body.split(new RegExp(`(${esc.join("|")})`, "g")).map((part, i) => names.includes(part) ? <b key={i} className="tagged">{part}</b> : <span key={i}>{linkify(part, i + "-")}</span>);
   };
   const seenBy = (m: Msg) => Object.values(reads).filter((t) => Date.parse(t) >= Date.parse(m.created_at)).length;
   const lastMine = [...msgs].reverse().find((m) => m.user_id === me)?.id;
