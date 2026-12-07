@@ -1,52 +1,57 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { paymentsOn, startPayment } from "../lib/pay";
+import { IOS_APP, giftsOn, giveOnWebsite, startPayment } from "../lib/pay";
+import { gaveRecently } from "../lib/giving";
 import { useAuth } from "../lib/auth";
 
-// A pop-up asking people to support BCIL Foundation.
-// It shows when someone opens the app, and the first time each day they go to one of the main places below.
-const PLACES: Record<string, string> = {
-  "/": "home", "/chat": "chats", "/live": "live", "/library": "library", "/events": "events", "/groups": "groups",
-  "/reading": "reading", "/quotes": "daily bite", "/friends": "friends", "/campus": "campus", "/mentorship": "mentorship",
-};
-const today = () => new Date().toISOString().slice(0, 10);
+// A pop-up asking people to support BCIL Foundation. Kept rare on purpose:
+// - only on the Home screen, once when the app is opened (never in a live session, chat or form)
+// - at most once a week; "Not now" or closing it waits two weeks
+// - not for anyone who has given in the last three months
+// - not in a member's first week
+const WEEK = 7 * 24 * 3600e3;
+const SHOWN = "bcil.donate-pop.shown";
+const SNOOZE = "bcil.donate-pop.snooze";
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return "1"; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage off */ } };
-const placeOf = (path: string) => PLACES[path] ? path : null;
-let openedThisRun = false;   // the app-opening pop-up, once each time the app is opened
+const since = (k: string) => Date.now() - Number(get(k) || 0);
+let checkedThisRun = false;   // looked at once each time the app is opened
 
 export default function DonatePopup() {
-  const { isStaff } = useAuth();
+  const { isStaff, session } = useAuth();
   const { pathname } = useLocation();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(50);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const user = session?.user;
 
   useEffect(() => {
-    if (!get("bcil.toured")) return;                 // the welcome tour comes first for brand-new members
-    if (/^\/(donate|give|admin|checkin|signin|register|t|c|thanks)(\/|$)/.test(pathname)) return;
-    const place = placeOf(pathname);
-    const key = place ? `bcil.donate-pop.${place}` : null;
-    const due = !openedThisRun || (key && get(key) !== today());
-    if (!due) return;
-    const t = setTimeout(() => {
-      openedThisRun = true;
-      if (key) set(key, today());
+    if (checkedThisRun || pathname !== "/" || !user) return;
+    if (!get("bcil.toured")) return;                                  // the welcome tour comes first
+    checkedThisRun = true;
+    if (Date.now() - Date.parse(user.created_at) < WEEK) return;     // first week: no asking
+    if (since(SHOWN) < WEEK || since(SNOOZE) < 2 * WEEK) return;
+    let off = false;
+    const t = setTimeout(async () => {
+      if (await gaveRecently(user.id) || off) return;
+      set(SHOWN, String(Date.now()));
       setMsg(""); setOpen(true);
-    }, 1200);
-    return () => clearTimeout(t);
-  }, [pathname]);
+    }, 1500);
+    return () => { off = true; clearTimeout(t); };
+  }, [pathname, user]);
+
+  const close = () => { set(SNOOZE, String(Date.now())); setOpen(false); };
 
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc);
   }, [open]);
 
   if (!open) return null;
-  const canPay = paymentsOn(isStaff);
+  const canPay = giftsOn(isStaff);   // never in the iPhone app: Apple wants donations made on the website
   async function give() {
     setBusy(true); setMsg("");
     try { await startPayment({ kind: "donation", amount_cedis: amount, purpose: "Where it's needed most" }); setMsg("Finish on the Paystack page. Thank you!"); }
@@ -55,11 +60,11 @@ export default function DonatePopup() {
   }
   const other = () => { setOpen(false); nav("/donate"); };
   return (<>
-    <div className="sheet-back" onClick={() => setOpen(false)} />
+    <div className="sheet-back" onClick={close} />
     <div className="sheet donatepop" role="dialog" aria-modal="true" aria-labelledby="donatepop-title">
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <span className="donatepop-ico" aria-hidden="true">💛</span>
-        <button className="linkbtn" aria-label="Close" onClick={() => setOpen(false)} style={{ fontSize: "1.3rem" }}>✕</button>
+        <button className="linkbtn" aria-label="Close" onClick={close} style={{ fontSize: "1.3rem" }}>✕</button>
       </div>
       <b id="donatepop-title" className="donatepop-title">Support BCIL Foundation</b>
       <p className="muted" style={{ margin: 0 }}>Help students through Finding Campus Balance, mentorship, Campus Sync and more. 100% goes to BCIL Foundation.</p>
@@ -69,9 +74,10 @@ export default function DonatePopup() {
           <button className="btn ghost" onClick={other}>Other amount</button>
         </div>
         <button className="btn primary donatepop-give" disabled={busy} onClick={give}>{busy ? "Opening Paystack…" : `Give GH₵ ${amount}`}</button>
-      </> : <button className="btn primary donatepop-give" onClick={other}>Ways to give</button>}
+      </> : IOS_APP ? <button className="btn primary donatepop-give" onClick={() => { setOpen(false); giveOnWebsite(); }}>Donate on our website</button>
+        : <button className="btn primary donatepop-give" onClick={other}>Ways to give</button>}
       {msg && <small className="muted" style={{ textAlign: "center" }}>{msg}</small>}
-      <button className="linkbtn" style={{ alignSelf: "center", fontSize: ".95rem" }} onClick={() => setOpen(false)}>Not now</button>
+      <button className="linkbtn" style={{ alignSelf: "center", fontSize: ".95rem" }} onClick={close}>Not now</button>
     </div>
   </>);
 }
