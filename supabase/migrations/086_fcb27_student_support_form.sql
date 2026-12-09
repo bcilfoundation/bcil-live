@@ -1,5 +1,5 @@
 -- 086: FCB 2027 Student Support (needy student) application. Built CLOSED: Solomon decides whether to run it,
--- then opens it from Admin -> Forms (or: update forms set is_open = true where slug = 'fcb27-student-support').
+-- then opens it from Admin -> FCB 2027 (or: update forms set is_open = true where slug = 'fcb27-student-support').
 -- Marked sensitive, so answers are only visible to admins. Safe to run more than once.
 insert into public.forms (slug, title, subtitle, description, sensitive, is_open, fields)
 values ($q$fcb27-student-support$q$, $q$FCB 2027 Student Support Application$q$, $q$Support for a student in need · presented at Finding Campus Balance 2027$q$,

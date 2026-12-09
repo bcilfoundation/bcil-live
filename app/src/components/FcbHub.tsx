@@ -8,6 +8,7 @@ const FCB_FORMS: { slug: string; label: string; what: string }[] = [
   { slug: "fcb27-registration", label: "Participant registration", what: "Students sign up and get a QR ticket" },
   { slug: "fcb27-volunteer", label: "Volunteering", what: "Volunteers sign up for a team" },
   { slug: "fcb27-mentorship", label: "Mentorship registration", what: "Participants ask for a mentor for the year" },
+  { slug: "fcb27-student-support", label: "Student Support application", what: "Students in need apply for support; answers are visible to admins only" },
   { slug: "fcb27-evaluation", label: "Evaluation", what: "Open it on the day, after the last session" },
 ];
 type F = { id: string; slug: string; title: string; is_open: boolean; fields: Field[] };
