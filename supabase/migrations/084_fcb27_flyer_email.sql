@@ -8,10 +8,10 @@ $html$<div style="background:#eef1f6;padding:24px 12px;font-family:Arial,Helveti
     <div style="color:#c9a227;font-size:13px;font-weight:bold;letter-spacing:2px">BCIL FOUNDATION PRESENTS</div>
     <div style="color:#ffffff;font-size:26px;font-weight:bold;margin-top:6px">Finding Campus Balance 2027 🎓✨</div>
   </div>
-  <a href="https://live.bcilfoundation.org/fcb" style="display:block"><img src="https://live.bcilfoundation.org/flyers/fcb27-flyer.jpg" alt="Finding Campus Balance 2027 flyer: Saturday 23 January 2027, 8:00 AM, Auditorium 900, University of Cape Coast" width="560" style="display:block;width:100%;height:auto;border:0"></a>
+  <a href="https://live.bcilfoundation.org/fcb" style="display:block"><img src="https://live.bcilfoundation.org/flyers/fcb27-flyer-v2.jpg" alt="Finding Campus Balance 2027 flyer: Saturday 23 January 2027, 8:00 AM, Auditorium 900, University of Cape Coast" width="560" style="display:block;width:100%;height:auto;border:0"></a>
   <div style="padding:22px 28px;color:#13294b;font-size:15px;line-height:1.6">
     <p style="margin:0 0 12px">🎙️ <b>Host:</b> Solomon Agbesi<br>
-    🌟 <b>Prof. Eunice Amissah</b>, Director, CEGRAD<br>
+    🌟 <b>Prof. Eunice Fay Amissah</b>, Director, CEGRAD<br>
     🌟 <b>Prof. Georgina Yaa Oduro</b>, Head, Dept. of Sociology and Anthropology</p>
     <p style="margin:0 0 12px">📅 <b>Saturday 23 January 2027 · 8:00 AM</b><br>
     📍 <b>Auditorium 900, University of Cape Coast</b></p>
