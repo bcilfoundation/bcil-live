@@ -44,6 +44,12 @@ Deno.serve(async (req) => {
     Show it at the registration desk on the day, on your phone or printed.</p>
     <p><a href="${link}" style="display:inline-block;background:#1e3f78;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Open my ticket</a></p>
     <p style="color:#5b6b85;font-size:13px">Tip: take a screenshot of your ticket in case there's no internet at the venue.</p>
+    <div style="background:#f3f6fb;border-radius:12px;padding:14px 16px;margin:18px 0">
+      <p style="margin:0 0 6px"><b>📲 Get the BCIL Foundation app</b></p>
+      <p style="margin:0 0 10px">Keep your ticket, event updates, live sessions, mentorship and Daily Bites in one free app.</p>
+      <p style="margin:0 0 8px"><a href="https://play.google.com/store/apps/details?id=org.bcilfoundation.live" style="display:inline-block;background:#13294b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Get it on Google Play</a></p>
+      <p style="margin:0;color:#5b6b85;font-size:13px">iPhone: the App Store version is coming soon. For now, open <a href="https://live.bcilfoundation.org" style="color:#1e3f78">live.bcilfoundation.org</a> in Safari and add it to your Home Screen.</p>
+    </div>
     <p>See you there,<br>BCIL Foundation · Grooming Generational Leaders</p></div>`;
 
   const res = await fetch("https://api.resend.com/emails", {
