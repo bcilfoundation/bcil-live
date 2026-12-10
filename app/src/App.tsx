@@ -13,7 +13,7 @@ import Icon from "./components/Icon";
 import { LiveProvider, useLive } from "./lib/LiveContext";
 import TopBar from "./components/TopBar";
 import UpdateBanner from "./components/UpdateBanner";
-import GetApp, { APK, isAndroid, isIOS } from "./components/GetApp";
+import GetApp, { PLAY_URL, isAndroid, isIOS } from "./components/GetApp";
 import { startNativePush } from "./lib/push";
 import SignIn from "./pages/SignIn";
 import Home from "./pages/Home";
@@ -190,9 +190,9 @@ export default function App() {
                 <NewsletterSwitch />
                 <FingerprintSetting />
                 <button className="btn ghost" onClick={startTour}>🧭 Take the tour</button>
-                {!isNative && isAndroid && <a className="btn primary" href={APK} download>Get the Android app</a>}
+                {!isNative && isAndroid && <a className="btn primary" href={PLAY_URL} target="_blank" rel="noopener">Get it on Google Play</a>}
                 {!isNative && isIOS && <p className="muted small">On iPhone: tap ⬆︎ Share in Safari, then <b>Add to Home Screen</b> to install BCIL Foundation.</p>}
-                {!isNative && !isAndroid && !isIOS && <p className="muted small">On your phone, open live.bcilfoundation.org to install the app (Android) or add it to your Home Screen (iPhone).</p>}
+                {!isNative && !isAndroid && !isIOS && <p className="muted small">Android: search "BCIL Foundation" on Google Play. iPhone: open live.bcilfoundation.org in Safari and add it to your Home Screen.</p>}
                 <p className="app-version">BCIL Foundation · version {__APP_VERSION__}</p></section>} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>

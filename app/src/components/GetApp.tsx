@@ -6,8 +6,9 @@ export const isAndroid = /Android/i.test(ua);
 export const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && typeof document !== "undefined" && "ontouchend" in document);
 const standalone = typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true);
 export const APK = `${import.meta.env.BASE_URL}bcil-live.apk`;
+export const PLAY_URL = "https://play.google.com/store/apps/details?id=org.bcilfoundation.live";
 
-// For people using the website on a phone: Android → download the app; iPhone → add to Home Screen.
+// For people using the website on a phone: Android → get the app on Google Play; iPhone → add to Home Screen.
 export default function GetApp({ where = "app" }: { where?: "app" | "signin" }) {
   const key = "bcil.getapp.hide";
   const [hidden, setHidden] = useState(() => { try { return Number(localStorage.getItem(key) || 0) > Date.now(); } catch { return false; } });
@@ -17,8 +18,8 @@ export default function GetApp({ where = "app" }: { where?: "app" | "signin" }) 
     <div className={`getapp ${where}`} role="note">
       <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" />
       {isAndroid ? <>
-        <div className="grow"><b>Get the BCIL Foundation app</b><small>Free for Android · notifications, live sessions in the background</small></div>
-        <a className="btn primary sm" href={APK} download>Download</a>
+        <div className="grow"><b>Get the BCIL Foundation app</b><small>Free on Google Play · notifications, live sessions in the background</small></div>
+        <a className="btn primary sm" href={PLAY_URL} target="_blank" rel="noopener">Get it</a>
       </> : <>
         <div className="grow"><b>Add BCIL Foundation to your Home Screen</b><small>Tap <span aria-label="Share">⬆︎ Share</span> at the bottom of Safari, then <b>Add to Home Screen</b></small></div>
       </>}
