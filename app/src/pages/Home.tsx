@@ -8,6 +8,7 @@ import HomePosts from "../components/HomePosts";
 import { useStories } from "../components/Stories";
 import Statuses from "../components/Statuses";
 import FingerprintOffer from "../components/FingerprintOffer";
+import FcbCountdown from "../components/FcbCountdown";
 import Spotlight, { type Slide } from "../components/Spotlight";
 import PersonSheet from "../components/PersonSheet";
 import BirthdayAsk from "../components/BirthdayAsk";
@@ -119,6 +120,7 @@ export default function Home() {
       </div>
       {profile && <FingerprintOffer />}
 
+      <FcbCountdown />
       {featured.map((p) => <FeaturedPost key={p.id} p={p} />)}
       <Spotlight slides={slides} />
       {isStaff && <button className="linkbtn hpost-add" onClick={() => setManage((m) => !m)}>{manage ? "Done with announcements" : "✏️ Add or edit announcements"}</button>}
