@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["app/ios/**", "app/capacitor.config.ts", "app/package.json", ".github/workflows/ios.yml"]
+    paths: ["app/ios/**", "tools/asc_signing.py", "app/capacitor.config.ts", "app/package.json", ".github/workflows/ios.yml"]
 
 jobs:
   ios:
@@ -30,6 +30,7 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -n 40
       - name: Sign and upload to App Store Connect (when the Apple secrets are set)
+        id: sign
         working-directory: app/ios/App
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -41,11 +42,32 @@ jobs:
           set -o pipefail
           if [ -z "$TEAM_ID" ] || { [ -z "$ASC_KEY_P8_B64" ] && [ -z "$ASC_KEY_P8" ]; }; then echo "Apple secrets not set yet: skipping signing and upload."; exit 0; fi
           mkdir -p ~/.appstoreconnect/private_keys
-          if [ -n "$ASC_KEY_P8" ]; then printf "%s\n" "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8; else echo "$ASC_KEY_P8_B64" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8; fi
-          AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          export ASC_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          if [ -n "$ASC_KEY_P8" ]; then printf "%s\n" "$ASC_KEY_P8" > $ASC_KEY_PATH; else echo "$ASC_KEY_P8_B64" | base64 -d > $ASC_KEY_PATH; fi
+          echo "key_path=$ASC_KEY_PATH" >> $GITHUB_OUTPUT
+
+          # 1. A temporary distribution certificate and App Store profile, made through the App Store Connect API.
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography || python3 -m pip install --quiet pyjwt cryptography
+          export P12_PASSWORD=$(openssl rand -hex 16)
+          SIGN=$RUNNER_TEMP/signing
+          python3 $GITHUB_WORKSPACE/tools/asc_signing.py setup $SIGN
+
+          # 2. Put them where Xcode looks.
+          KC=$RUNNER_TEMP/ci.keychain-db; KCPW=$(openssl rand -hex 16)
+          security create-keychain -p "$KCPW" $KC
+          security set-keychain-settings -lut 3600 $KC
+          security unlock-keychain -p "$KCPW" $KC
+          security import $SIGN/dist.p12 -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KC
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" $KC > /dev/null
+          security list-keychains -d user -s $KC $(security list-keychains -d user | tr -d '"')
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp $SIGN/profile.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/"
+          security find-identity -v -p codesigning $KC
+
+          # 3. Archive (manual signing is set for the App target in the project), then export and upload.
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/App.xcarchive \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0 $AUTH archive > $RUNNER_TEMP/archive.log 2>&1 || { grep -E "error|Error|warning: .*sign" $RUNNER_TEMP/archive.log | head -60; tail -n 30 $RUNNER_TEMP/archive.log; exit 1; }
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0 archive > $RUNNER_TEMP/archive.log 2>&1 || { grep -E "error|Error|warning: .*sign" $RUNNER_TEMP/archive.log | head -60; tail -n 30 $RUNNER_TEMP/archive.log; exit 1; }
           tail -n 5 $RUNNER_TEMP/archive.log
           cat > $RUNNER_TEMP/export.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -54,8 +76,21 @@ jobs:
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
             <key>teamID</key><string>$TEAM_ID</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>org.bcilfoundation.live</key><string>BCIL Foundation CI App Store</string></dict>
           </dict></plist>
           EOF
           xcodebuild -exportArchive -archivePath $RUNNER_TEMP/App.xcarchive \
-            -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/export $AUTH 2>&1 | tail -n 60
+            -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/export \
+            -allowProvisioningUpdates -authenticationKeyPath $ASC_KEY_PATH -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID 2>&1 | tail -n 60
+      - name: Remove the temporary certificate and profile
+        if: always()
+        working-directory: app/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: ${{ steps.sign.outputs.key_path }}
+        run: |
+          [ -n "$ASC_KEY_PATH" ] && [ -f "$RUNNER_TEMP/signing/ids.json" ] && python3 $GITHUB_WORKSPACE/tools/asc_signing.py cleanup $RUNNER_TEMP/signing || true
+          security delete-keychain $RUNNER_TEMP/ci.keychain-db 2>/dev/null || true
