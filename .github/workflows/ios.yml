@@ -3,7 +3,7 @@ name: Build iPhone app
 # Builds the BCIL Foundation iPhone app on GitHub's Mac computers (no Mac needed).
 # Until the Apple Developer account is approved it makes a simulator build to check that everything compiles.
 # Once these repository secrets are added, it signs the app and uploads it to App Store Connect (TestFlight):
-#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64 (App Store Connect API key, base64)
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, and ASC_KEY_P8 (the .p8 file's text pasted as is) or ASC_KEY_P8_B64 (base64)
 on:
   workflow_dispatch:
   push:
@@ -36,10 +36,11 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          if [ -z "$TEAM_ID" ] || [ -z "$ASC_KEY_P8_B64" ]; then echo "Apple secrets not set yet: skipping signing and upload."; exit 0; fi
+          if [ -z "$TEAM_ID" ] || { [ -z "$ASC_KEY_P8_B64" ] && [ -z "$ASC_KEY_P8" ]; }; then echo "Apple secrets not set yet: skipping signing and upload."; exit 0; fi
           mkdir -p ~/.appstoreconnect/private_keys
-          echo "$ASC_KEY_P8_B64" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          if [ -n "$ASC_KEY_P8" ]; then printf "%s\n" "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8; else echo "$ASC_KEY_P8_B64" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8; fi
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/App.xcarchive \
