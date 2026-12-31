@@ -1494,3 +1494,9 @@ button.seenby{background:none;border:0;padding:0;cursor:pointer;color:var(--mute
 .fcbcd-actions{display:flex;gap:8px;margin-top:8px}
 .fcbcd-reg{flex:1;text-align:center;background:#e3c25a;color:#2b2208;border-radius:999px;padding:10px 0;font-weight:800;text-decoration:none}
 .fcbcd-share{background:#1f2a44;color:#eef1f7;border:0;border-radius:999px;padding:10px 16px;font-weight:600;cursor:pointer}
+/* Plan 2027 card: readable in the dark look */
+[data-theme="dark"] .plancta{background:linear-gradient(135deg,#2c3b61,#3b3a2c);border:1px solid #c9a227}
+[data-theme="dark"] .plancta .muted{color:#d5dbe7}
+[data-theme="dark"] .plancta .eyebrow{color:#e3c25a}
+/* programme without times: no empty time column */
+.evsched.notimes .t{display:none}

@@ -132,7 +132,7 @@ export default function Event() {
         <img src={img(ev.hero_url)} alt={`${ev.title} flyer`} /><button className="lightbox-x" aria-label="Close">✕</button></div>}
 
       {ev.schedule.length > 0 && <h2>Programme</h2>}
-      <ol className="evsched">{ev.schedule.map((s, i) => (
+      <ol className={`evsched${ev.schedule.some((x) => x.time) ? "" : " notimes"}`}>{ev.schedule.map((s, i) => (
         <li key={i}><span className="t">{s.time || "·"}</span><div><b>{s.title}</b>{s.detail && <small className="muted">{s.detail}</small>}</div></li>
       ))}</ol>
 
