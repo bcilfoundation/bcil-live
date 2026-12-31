@@ -38,13 +38,15 @@ jobs:
           ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
+          set -o pipefail
           if [ -z "$TEAM_ID" ] || { [ -z "$ASC_KEY_P8_B64" ] && [ -z "$ASC_KEY_P8" ]; }; then echo "Apple secrets not set yet: skipping signing and upload."; exit 0; fi
           mkdir -p ~/.appstoreconnect/private_keys
           if [ -n "$ASC_KEY_P8" ]; then printf "%s\n" "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8; else echo "$ASC_KEY_P8_B64" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8; fi
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/App.xcarchive \
-            DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0 $AUTH archive | tail -n 40
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0 $AUTH archive > $RUNNER_TEMP/archive.log 2>&1 || { grep -E "error|Error|warning: .*sign" $RUNNER_TEMP/archive.log | head -60; tail -n 30 $RUNNER_TEMP/archive.log; exit 1; }
+          tail -n 5 $RUNNER_TEMP/archive.log
           cat > $RUNNER_TEMP/export.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -56,4 +58,4 @@ jobs:
           </dict></plist>
           EOF
           xcodebuild -exportArchive -archivePath $RUNNER_TEMP/App.xcarchive \
-            -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/export $AUTH | tail -n 40
+            -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/export $AUTH 2>&1 | tail -n 60
