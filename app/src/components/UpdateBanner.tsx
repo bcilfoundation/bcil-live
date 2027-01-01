@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { isNative } from "../lib/native";
+import { Capacitor } from "@capacitor/core";
 
 // Android app only: if a newer app version has been published, offer it in one tap.
 // (Most changes reach the app by themselves; a new version is only needed when the app's built-in parts change.)
 export default function UpdateBanner() {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!isNative) return;
+    if (Capacitor.getPlatform() !== "android") return; // the iPhone app updates through the App Store
     let gone = false;
     (async () => {
       try {
